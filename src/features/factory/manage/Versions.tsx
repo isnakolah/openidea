@@ -212,13 +212,15 @@ function Row({ version: v, pullRequest, requests, open, onToggle }: RowProps) {
       tip={when(v.atMs)}
       cells={
         <>
-          <Cell tone="strong">{tx`Version ${version}`}</Cell>
-          <Cell>{task === null ? title : <TaskLink id={task} title={title} />}</Cell>
-          {requests && <Cell>{pullRequest && <Request id={pullRequest.id} url={pullRequest.url} />}</Cell>}
-          <Cell tone="muted" tooltip={when(v.atMs)}>
+          <Cell col="version" tone="strong">{tx`Version ${version}`}</Cell>
+          <Cell col="task">{task === null ? title : <TaskLink id={task} title={title} />}</Cell>
+          {requests && (
+            <Cell col="request">{pullRequest && <Request id={pullRequest.id} url={pullRequest.url} />}</Cell>
+          )}
+          <Cell col="when" tone="muted" tooltip={when(v.atMs)}>
             {clockOrDay(v.atMs)}
           </Cell>
-          <Cell act>
+          <Cell col="act" act>
             {v.current ? (
               <span className={own.current}>{tx("Current")}</span>
             ) : (
@@ -269,6 +271,7 @@ export function VersionsSection({ factory }: { factory: FactorySnapshot }) {
           <GridTable
             label="Versions"
             className={requests ? own.versions : own.landed}
+            names={["version", "task", ...(requests ? ["request"] : []), "when", "act", "open"]}
             columns={`76px minmax(0, 1fr) ${requests ? "86px " : ""}80px 84px 20px`}
             head={["Version", "Task", ...(requests ? ["Pull request"] : []), "When", "", ""]}
           >

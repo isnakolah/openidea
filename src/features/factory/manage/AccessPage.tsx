@@ -55,7 +55,7 @@ type Revoke = (button: HTMLElement) => void;
 function StateCell({ state, onRevoke, fixed }: { state: GrantState; onRevoke: Revoke; fixed: boolean }) {
   const active = state === "active";
   return (
-    <span role="cell" className={styles.state}>
+    <span role="cell" data-col="state" className={styles.state}>
       <span className={clsx(active && styles.active)}>{STATES[state]()}</span>
       {active && (
         <Button size="small" data-act="revoke" disabled={fixed} onClick={(e) => onRevoke(e.currentTarget)}>
@@ -70,16 +70,16 @@ function GrantRow({ grant: g, onRevoke, fixed }: { grant: Grant; onRevoke: Revok
   const stamp = useStamp();
   return (
     <div role="row" data-grant={g.id} {...mo(`grant:${g.id}`, "card", { out: "row" })}>
-      <span role="cell" className={styles.ref}>
+      <span role="cell" data-col="task" className={styles.ref}>
         <TaskRef id={g.task} />
       </span>
-      <span role="cell">
+      <span role="cell" data-col="what">
         {wordedAction(g.action)} <code>{g.target}</code>
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="given" className={styles.secondary}>
         {givenWords(g, stamp)}
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="used" className={styles.secondary}>
         <LinkedText>{g.used ?? g.note ?? g.why}</LinkedText>
       </span>
       <StateCell state={g.state} onRevoke={onRevoke} fixed={fixed} />
@@ -100,14 +100,16 @@ function RuleRow({
   const who = tx(MANY[about.role]);
   return (
     <div role="row" data-grant={rule.id} {...mo(`grant:${rule.id}`, "card", { out: "row" })}>
-      <span role="cell">{tx("All")}</span>
-      <span role="cell">
+      <span role="cell" data-col="task">
+        {tx("All")}
+      </span>
+      <span role="cell" data-col="what">
         {wordedAction(about.action)} <code>{about.target}</code>
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="given" className={styles.secondary}>
         {tx("now, until you revoke it")}
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="used" className={styles.secondary}>
         {tx`From Health, for ${who}`}
       </span>
       <StateCell state="active" onRevoke={onRevoke} fixed={fixed} />
@@ -164,6 +166,7 @@ function AccessView({ factory }: { factory: FactorySnapshot }) {
           <GridTable
             label="Access given"
             columns="72px minmax(0, 1.1fr) 158px minmax(0, 1fr) 112px"
+            names={["task", "what", "given", "used", "state"]}
             className={styles.grants}
             head={[tx("Task"), tx("What"), tx("Given"), tx("Used for"), ""]}
           >

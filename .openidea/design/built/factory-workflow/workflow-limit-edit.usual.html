@@ -172,16 +172,16 @@
                                         <div class="LimitsTable__limits">
                                           <div class="FactoryView__table LimitsTable__table" style="--own-columns: minmax(120px, 200px) minmax(56px, 1fr) 68px 32px 64px 60px 72px 112px;" aria-label="What is in use" role="table">
                                             <div class="FactoryView__tableHead" role="row">
-                                              <span role="columnheader">In use now</span>
-                                              <span role="columnheader"></span>
-                                              <span role="columnheader"><span data-end="">In use</span></span>
-                                              <span role="columnheader"><span data-end="">IDE</span></span>
-                                              <span role="columnheader"><span data-end="">orders</span></span>
-                                              <span role="columnheader"><span data-end="">Limit</span></span>
+                                              <span data-col="name" role="columnheader">In use now</span>
+                                              <span data-col="use" role="columnheader"></span>
+                                              <span data-col="used" role="columnheader"><span data-end="">In use</span></span>
+                                              <span data-col="ide" role="columnheader"><span data-end="">IDE</span></span>
+                                              <span data-col="project" role="columnheader"><span data-end="">orders</span></span>
+                                              <span data-col="limit" role="columnheader"><span data-end="">Limit</span></span>
                                             </div>
                                             <div data-tone="ok" role="row" tabindex="0">
-                                              <span class="LimitsTable__name" role="cell"><span>Processor</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Processor</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track">
                                                     <i class="limits__reserved" style="--to: 70%;"></i>
@@ -191,16 +191,16 @@
                                                   <span class="limits__marks"><i class="limits__mark" style="--to: 85%;"></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">1.8 cores</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">0.3</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">1.5</span></span>
                                               </span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <input class="Input__input Input__framed LimitsTable__input" aria-description="1.8 cores in use. Empty means no limit" aria-label="Limit of the processor, in cores" data-shown="focus focus-visible focus-within" placeholder="None" value="4">
                                                   <span class="LimitsTable__unit">cores</span>
@@ -208,8 +208,8 @@
                                               </span>
                                             </div>
                                             <div data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Memory</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Memory</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track">
                                                     <i class="limits__reserved" style="--to: 87.5%;"></i>
@@ -219,16 +219,16 @@
                                                   <span class="limits__marks"><i class="limits__mark" style="--to: 82.5%;"></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">2.9 GB</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">0.7</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">2.2</span></span>
                                               </span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <input class="Input__input Input__framed LimitsTable__input" aria-description="2.9 GB in use. Empty means no limit" aria-label="Limit of memory, in GB" placeholder="None" value="4">
                                                   <span class="LimitsTable__unit">GB</span>
@@ -236,23 +236,23 @@
                                               </span>
                                             </div>
                                             <div data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Disk</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Disk</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track"><i class="limits__used" style="--to: 9.5%;"></i><i class="limits__ide" style="--to: 1.25%;"></i></span>
                                                   <span class="limits__marks"><i class="limits__mark" style="--to: 9.5%;"></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">3.8 GB</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">0.5</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">3.3</span></span>
                                               </span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <input class="Input__input Input__framed LimitsTable__input" aria-description="3.8 GB in use. Empty means no limit" aria-label="Limit of the disk, in GB" placeholder="None" value="40">
                                                   <span class="LimitsTable__unit">GB</span>
@@ -260,18 +260,18 @@
                                               </span>
                                             </div>
                                             <div data-first="" data-tone="full" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Builders</span><span class="LimitsTable__note">#53 waits for one</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Builders</span><span class="LimitsTable__note">#53 waits for one</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="full">
                                                   <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">3</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <button class="Select__trigger Select__framed LimitsTable__pick" aria-expanded="false" aria-haspopup="listbox" aria-label="Builders at once: 3" type="button">
                                                     <span class="Select__value">3</span>
@@ -282,18 +282,18 @@
                                               </span>
                                             </div>
                                             <div data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Testers</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Testers</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track"><i class="limits__used" style="--to: 50%;"></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">1</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <button class="Select__trigger Select__framed LimitsTable__pick" aria-expanded="false" aria-haspopup="listbox" aria-label="Testers at once: 2" type="button">
                                                     <span class="Select__value">2</span>
@@ -304,12 +304,12 @@
                                               </span>
                                             </div>
                                             <div data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Quick task</span></span>
-                                              <span class="LimitsTable__use" role="cell"></span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Quick task</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell"></span>
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <input class="Input__input Input__framed LimitsTable__input" aria-description="A quick task that needs more asks you." aria-label="Tokens for a quick task, in thousands" value="150">
                                                   <span class="LimitsTable__unit">k tokens</span>
@@ -317,48 +317,48 @@
                                               </span>
                                             </div>
                                             <div data-first="" data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Plan, 5 hours</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Plan, 5 hours</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track"><i class="limits__used" style="--to: 38%;"></i></span>
                                                   <span class="limits__marks"><i class="limits__mark" style="--to: 57.33333333333333%;" data-pace=""></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">38%</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit LimitsTable__quiet" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit LimitsTable__quiet" data-col="limit" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">resets 16:10</span></span>
                                               </span>
                                             </div>
                                             <div data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Plan, week</span></span>
-                                              <span class="LimitsTable__use" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Plan, week</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell">
                                                 <span class="limits__bar" aria-hidden="true" data-tone="ok">
                                                   <span class="limits__track"><i class="limits__used" style="--to: 61%;"></i></span>
                                                   <span class="limits__marks"><i class="limits__mark" style="--to: 17.28174603174604%;" data-pace=""></i></span>
                                                 </span>
                                               </span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">61%</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit LimitsTable__quiet" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit LimitsTable__quiet" data-col="limit" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">resets Mon 09:00</span></span>
                                               </span>
                                             </div>
                                             <div data-first="" data-tone="ok" role="row">
-                                              <span class="LimitsTable__name" role="cell"><span>Spend</span><span class="LimitsTable__sub">since 16 December</span></span>
-                                              <span class="LimitsTable__use" role="cell"></span>
-                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                              <span class="LimitsTable__name" data-col="name" role="cell"><span>Spend</span><span class="LimitsTable__sub">since 16 December</span></span>
+                                              <span class="LimitsTable__use" data-col="use" role="cell"></span>
+                                              <span class="LimitsTable__strong" data-col="used" data-end="" role="cell">
                                                 <span class="motion__count"><span class="motion__now">$107.90</span></span>
                                               </span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
-                                              <span class="LimitsTable__limit LimitsTable__quiet" data-end="" role="cell">
+                                              <span class="LimitsTable__number" data-col="ide" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-col="project" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit LimitsTable__quiet" data-col="limit" data-end="" role="cell">
                                                 <span class="LimitsTable__edit">
                                                   <input class="Input__input Input__framed LimitsTable__input" aria-description="$107.90 in use. Empty means no limit" aria-label="Limit of the spend, in dollars" placeholder="None">
                                                   <span class="LimitsTable__unit">$ in all</span>
@@ -602,88 +602,88 @@
                                                 </header>
                                                 <div class="FactoryView__table Usage__table Usage__days" style="--own-columns: 40px minmax(40px, 1fr) 56px 40px 50px 50px;" aria-label="Use by day" role="table">
                                                   <div class="FactoryView__tableHead" role="row">
-                                                    <span role="columnheader">Day</span>
-                                                    <span role="columnheader"></span>
-                                                    <span role="columnheader"><span data-end="">Spend</span></span>
-                                                    <span role="columnheader"><span data-end="">Cores</span></span>
-                                                    <span role="columnheader"><span data-end="">Memory</span></span>
+                                                    <span data-col="day" role="columnheader">Day</span>
+                                                    <span data-col="bar" role="columnheader"></span>
+                                                    <span data-col="spend" role="columnheader"><span data-end="">Spend</span></span>
+                                                    <span data-col="cores" role="columnheader"><span data-end="">Cores</span></span>
+                                                    <span data-col="memory" role="columnheader"><span data-end="">Memory</span></span>
                                                   </div>
                                                   <div data-today="" role="row" tabindex="0">
-                                                    <span role="cell">Today</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Today</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(0%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$25.50</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.4</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.3 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">3.4</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">3.3 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Mon</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Mon</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-49.8039%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$12.80</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.1</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">2.9 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">3.1</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">2.9 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Sun</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Sun</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-16.4706%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$21.30</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.9</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.8 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">3.9</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">3.8 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Sat</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Sat</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-27.0588%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$18.60</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.4</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.1 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">3.4</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">3.1 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Fri</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Fri</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-75.6863%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$6.20</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">1.4</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">1.6 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">1.4</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">1.6 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Thu</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Thu</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-44.7059%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$14.10</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">3.2</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">2.8 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">3.2</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">2.8 GB</span>
                                                   </div>
                                                   <div role="row">
-                                                    <span role="cell">Wed</span>
-                                                    <span role="cell">
+                                                    <span data-col="day" role="cell">Wed</span>
+                                                    <span data-col="bar" role="cell">
                                                       <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-63.1373%);"></i></span>
                                                     </span>
-                                                    <span data-end="" role="cell">
+                                                    <span data-col="spend" data-end="" role="cell">
                                                       <span class="motion__count"><span class="motion__now">$9.40</span></span>
                                                     </span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">2.6</span>
-                                                    <span class="Usage__quiet" data-end="" role="cell">2.1 GB</span>
+                                                    <span class="Usage__quiet" data-col="cores" data-end="" role="cell">2.6</span>
+                                                    <span class="Usage__quiet" data-col="memory" data-end="" role="cell">2.1 GB</span>
                                                   </div>
                                                 </div>
                                               </section>

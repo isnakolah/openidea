@@ -209,23 +209,23 @@
                                           </header>
                                           <div class="FactoryView__table records__own" style="--own-columns: minmax(0, 1fr) 52px 80px 72px minmax(0, 1.2fr) 20px;" aria-label="Your edits on a task" role="table">
                                             <div class="FactoryView__tableHead" role="row">
-                                              <span role="columnheader">Task</span>
-                                              <span role="columnheader">Files</span>
-                                              <span role="columnheader">Lines</span>
-                                              <span role="columnheader">When</span>
-                                              <span role="columnheader"></span>
-                                              <span role="columnheader"></span>
+                                              <span data-col="task" role="columnheader">Task</span>
+                                              <span data-col="files" role="columnheader">Files</span>
+                                              <span data-col="lines" role="columnheader">Lines</span>
+                                              <span data-col="when" role="columnheader">When</span>
+                                              <span data-col="note" role="columnheader"></span>
+                                              <span data-col="open" role="columnheader"></span>
                                             </div>
                                             <div class="records__entry" role="rowgroup">
                                               <div role="row">
-                                                <span role="cell">
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#42</span> Finish mobile checkout</button>
                                                 </span>
-                                                <span role="cell">2 files</span>
-                                                <span role="cell">+3 −3</span>
-                                                <span class="records__muted" role="cell">10:37</span>
-                                                <span class="records__secondary" role="cell">You own these lines until you give them back</span>
-                                                <span class="records__act" role="cell">
+                                                <span data-col="files" role="cell">2 files</span>
+                                                <span data-col="lines" role="cell">+3 −3</span>
+                                                <span class="records__muted" data-col="when" role="cell">10:37</span>
+                                                <span class="records__secondary" data-col="note" role="cell">You own these lines until you give them back</span>
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="today 10:37" aria-expanded="false" aria-label="Details of your edits on #42" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>

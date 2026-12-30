@@ -262,15 +262,15 @@
                                         </section>
                                         <div class="FactoryView__table TeamPage__team" style="--own-columns: 104px 52px 128px 96px 148px minmax(0, 1fr);" aria-label="Team" role="table">
                                           <div class="FactoryView__tableHead" role="row">
-                                            <span role="columnheader">Role</span>
-                                            <span role="columnheader">At once</span>
-                                            <span role="columnheader">Model</span>
-                                            <span role="columnheader">Effort</span>
-                                            <span role="columnheader">If it is not available</span>
-                                            <span role="columnheader">Works on</span>
+                                            <span data-col="role" role="columnheader">Role</span>
+                                            <span data-col="count" role="columnheader">At once</span>
+                                            <span data-col="model" role="columnheader">Model</span>
+                                            <span data-col="effort" role="columnheader">Effort</span>
+                                            <span data-col="fallback" role="columnheader">If it is not available</span>
+                                            <span data-col="work" role="columnheader">Works on</span>
                                           </div>
                                           <div aria-description="Lead&#10;Plans the work, gives it out, settles requests inside what you delegated and keeps you informed." role="row" tabindex="0">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
@@ -278,14 +278,14 @@
                                               </span>
                                               <b>Lead</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">1</span></span>
-                                            <span role="cell"><span class="TeamPage__shown">Fable 5.2</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">High</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">Opus 5.6</span></span>
-                                            <span class="TeamPage__secondary" role="cell">The whole board</span>
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">1</span></span>
+                                            <span data-col="model" role="cell"><span class="TeamPage__shown">Fable 5.2</span></span>
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell"><span class="TeamPage__shown">High</span></span>
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell"><span class="TeamPage__shown">Opus 5.6</span></span>
+                                            <span class="TeamPage__secondary" data-col="work" role="cell">The whole board</span>
                                           </div>
                                           <div aria-description="Builder&#10;Building one task at a time and handing over a candidate. Cannot pass its own checks." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
@@ -293,14 +293,14 @@
                                               </span>
                                               <b>Builder</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">3</span></span>
-                                            <span role="cell"><span class="TeamPage__shown">Sonnet 5.6</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">Medium</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">Opus 5.6</span></span>
-                                            <span class="TeamPage__secondary" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Table plan drag" type="button">#43</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Payment recovery copy" type="button">#44</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Phone layout polish" type="button">#46</button></span></span>
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">3</span></span>
+                                            <span data-col="model" role="cell"><span class="TeamPage__shown">Sonnet 5.6</span></span>
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell"><span class="TeamPage__shown">Medium</span></span>
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell"><span class="TeamPage__shown">Opus 5.6</span></span>
+                                            <span class="TeamPage__secondary" data-col="work" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Table plan drag" type="button">#43</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Payment recovery copy" type="button">#44</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Phone layout polish" type="button">#46</button></span></span>
                                           </div>
                                           <div aria-description="Tester&#10;Checking the exact candidate, with recorded proof. Never edits the product." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
@@ -308,11 +308,11 @@
                                               </span>
                                               <b>Tester</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">2</span></span>
-                                            <span role="cell"><span class="TeamPage__shown">Haiku 5.5</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">Medium</span></span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">Sonnet 5.6</span></span>
-                                            <span class="TeamPage__secondary" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Menu photos load fast" type="button">#45</button></span></span>
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">2</span></span>
+                                            <span data-col="model" role="cell"><span class="TeamPage__shown">Haiku 5.5</span></span>
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell"><span class="TeamPage__shown">Medium</span></span>
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell"><span class="TeamPage__shown">Sonnet 5.6</span></span>
+                                            <span class="TeamPage__secondary" data-col="work" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Menu photos load fast" type="button">#45</button></span></span>
                                           </div>
                                         </div>
                                         <section class="TeamPage__part" aria-label="What you delegated to the Lead">

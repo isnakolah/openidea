@@ -117,6 +117,7 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
           if (WRITES_TO_LEAD.has(name)) await holdFocus(page.getByRole("textbox", { name: "Message", exact: true }));
           // The caret stands behind the words, wherever it was when they came.
           if (name === "MotionAsk") await page.keyboard.press("End");
+          if (name === "LeadLong") await page.keyboard.press("ControlOrMeta+End");
           if (name === "NoMatch") await holdFocus(page.locator("[data-work-tools] input").first());
           if (name === "FactoryReword")
             await holdFocus(page.getByRole("textbox", { name: "Wording of the rule", exact: true }));

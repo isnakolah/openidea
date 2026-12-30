@@ -174,60 +174,60 @@
                                         </header>
                                         <div class="FactoryView__table records__sources" style="--own-columns: 150px minmax(0, 1fr) 100px 80px 24px 24px 20px;" aria-label="Sources" role="table">
                                           <div class="FactoryView__tableHead" role="row">
-                                            <span role="columnheader">Source</span>
-                                            <span role="columnheader">What it reads</span>
-                                            <span role="columnheader">Brought</span>
-                                            <span role="columnheader"><span data-end="">Read</span></span>
-                                            <span role="columnheader"></span>
-                                            <span role="columnheader"></span>
-                                            <span role="columnheader"></span>
+                                            <span data-col="source" role="columnheader">Source</span>
+                                            <span data-col="reads" role="columnheader">What it reads</span>
+                                            <span data-col="brought" role="columnheader">Brought</span>
+                                            <span data-col="read" role="columnheader"><span data-end="">Read</span></span>
+                                            <span data-col="leave" role="columnheader"></span>
+                                            <span data-col="again" role="columnheader"></span>
+                                            <span data-col="open" role="columnheader"></span>
                                           </div>
                                           <div class="records__entry" role="rowgroup">
                                             <div aria-description="Read today 15:05" role="row" tabindex="0">
-                                              <span role="cell">
+                                              <span data-col="source" role="cell">
                                                 <span class="records__line">
                                                   <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
                                                   <span class="records__words">Jira</span>
                                                 </span>
                                               </span>
-                                              <span class="records__act records__secondary" role="cell"><span class="records__what"></span></span>
-                                              <span class="records__muted" aria-live="polite" role="cell"></span>
-                                              <span class="records__muted" data-end="" role="cell">15:05</span>
-                                              <span class="records__act" role="cell">
+                                              <span class="records__act records__secondary" data-col="reads" role="cell"><span class="records__what"></span></span>
+                                              <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
+                                              <span class="records__muted" data-col="read" data-end="" role="cell">15:05</span>
+                                              <span class="records__act" data-col="leave" role="cell">
                                                 <button class="Button__iconButton Button__is-small" aria-label="Leave Out Jira" title="" type="button">
                                                   <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
                                                 </button>
                                               </span>
-                                              <span class="records__act" role="cell">
+                                              <span class="records__act" data-col="again" role="cell">
                                                 <button class="Button__iconButton Button__is-small" aria-label="Read Jira Now" title="" type="button">
                                                   <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
                                                 </button>
                                               </span>
-                                              <span class="records__act" role="cell"></span>
+                                              <span class="records__act" data-col="open" role="cell"></span>
                                             </div>
                                           </div>
                                           <div class="records__entry" role="rowgroup">
                                             <div aria-description="Read today 15:05" role="row" tabindex="0">
-                                              <span role="cell">
+                                              <span data-col="source" role="cell">
                                                 <span class="records__line">
                                                   <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
                                                   <span class="records__words">Azure DevOps</span>
                                                 </span>
                                               </span>
-                                              <span class="records__act records__secondary" role="cell"><span class="records__what"></span></span>
-                                              <span class="records__muted" aria-live="polite" role="cell"></span>
-                                              <span class="records__muted" data-end="" role="cell">15:05</span>
-                                              <span class="records__act" role="cell">
+                                              <span class="records__act records__secondary" data-col="reads" role="cell"><span class="records__what"></span></span>
+                                              <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
+                                              <span class="records__muted" data-col="read" data-end="" role="cell">15:05</span>
+                                              <span class="records__act" data-col="leave" role="cell">
                                                 <button class="Button__iconButton Button__is-small" aria-label="Leave Out Azure DevOps" title="" type="button">
                                                   <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
                                                 </button>
                                               </span>
-                                              <span class="records__act" role="cell">
+                                              <span class="records__act" data-col="again" role="cell">
                                                 <button class="Button__iconButton Button__is-small" aria-label="Read Azure DevOps Now" title="" type="button">
                                                   <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
                                                 </button>
                                               </span>
-                                              <span class="records__act" role="cell"></span>
+                                              <span class="records__act" data-col="open" role="cell"></span>
                                             </div>
                                           </div>
                                         </div>

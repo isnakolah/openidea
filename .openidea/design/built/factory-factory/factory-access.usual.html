@@ -171,59 +171,59 @@
                                         <div>
                                           <div class="FactoryView__table TeamPage__grants" style="--own-columns: 72px minmax(0, 1.1fr) 158px minmax(0, 1fr) 112px;" aria-label="Access given" role="table">
                                             <div class="FactoryView__tableHead" role="row">
-                                              <span role="columnheader">Task</span>
-                                              <span role="columnheader">What</span>
-                                              <span role="columnheader">Given</span>
-                                              <span role="columnheader">Used for</span>
-                                              <span role="columnheader"></span>
+                                              <span data-col="task" role="columnheader">Task</span>
+                                              <span data-col="what" role="columnheader">What</span>
+                                              <span data-col="given" role="columnheader">Given</span>
+                                              <span data-col="used" role="columnheader">Used for</span>
+                                              <span data-col="state" role="columnheader"></span>
                                             </div>
                                             <div role="row">
-                                              <span class="TeamPage__ref" role="cell">
+                                              <span class="TeamPage__ref" data-col="task" role="cell">
                                                 <button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button>
                                               </span>
-                                              <span role="cell">Run <code>chromium</code></span>
-                                              <span class="TeamPage__secondary" role="cell">14:18, until this run ends</span>
-                                              <span class="TeamPage__secondary" role="cell">2 of 5 checks so far</span>
-                                              <span class="TeamPage__state" role="cell">
+                                              <span data-col="what" role="cell">Run <code>chromium</code></span>
+                                              <span class="TeamPage__secondary" data-col="given" role="cell">14:18, until this run ends</span>
+                                              <span class="TeamPage__secondary" data-col="used" role="cell">2 of 5 checks so far</span>
+                                              <span class="TeamPage__state" data-col="state" role="cell">
                                                 <span class="TeamPage__active">Active</span>
                                                 <button class="Button__button Button__secondary Button__small" type="button">Revoke</button>
                                               </span>
                                             </div>
                                             <div role="row">
-                                              <span class="TeamPage__ref" role="cell">
+                                              <span class="TeamPage__ref" data-col="task" role="cell">
                                                 <button class="shared-ui__link shared-ui__whole" aria-description="Waiting list" type="button">#49</button>
                                               </span>
-                                              <span role="cell">Edit <code>src/shared/Clock.cs</code></span>
-                                              <span class="TeamPage__secondary" role="cell">13:05 to 13:40</span>
-                                              <span class="TeamPage__secondary" role="cell">1 file changed, its tests pass</span>
-                                              <span class="TeamPage__state" role="cell"><span></span></span>
+                                              <span data-col="what" role="cell">Edit <code>src/shared/Clock.cs</code></span>
+                                              <span class="TeamPage__secondary" data-col="given" role="cell">13:05 to 13:40</span>
+                                              <span class="TeamPage__secondary" data-col="used" role="cell">1 file changed, its tests pass</span>
+                                              <span class="TeamPage__state" data-col="state" role="cell"><span></span></span>
                                             </div>
                                             <div role="row">
-                                              <span class="TeamPage__ref" role="cell">
+                                              <span class="TeamPage__ref" data-col="task" role="cell">
                                                 <button class="shared-ui__link shared-ui__whole" aria-description="Narrow-screen fixes" type="button">#48</button>
                                               </span>
-                                              <span role="cell">Edit <code>src/layout/Shell.razor</code></span>
-                                              <span class="TeamPage__secondary" role="cell">11:32 to 12:10</span>
-                                              <span class="TeamPage__secondary" role="cell">1 file changed</span>
-                                              <span class="TeamPage__state" role="cell"><span></span></span>
+                                              <span data-col="what" role="cell">Edit <code>src/layout/Shell.razor</code></span>
+                                              <span class="TeamPage__secondary" data-col="given" role="cell">11:32 to 12:10</span>
+                                              <span class="TeamPage__secondary" data-col="used" role="cell">1 file changed</span>
+                                              <span class="TeamPage__state" data-col="state" role="cell"><span></span></span>
                                             </div>
                                             <div role="row">
-                                              <span class="TeamPage__ref" role="cell">
+                                              <span class="TeamPage__ref" data-col="task" role="cell">
                                                 <button class="shared-ui__link shared-ui__whole" aria-description="Zoom on phones" type="button">#44</button>
                                               </span>
-                                              <span role="cell">Edit <code>src/payments/Pay.razor</code></span>
-                                              <span class="TeamPage__secondary" role="cell"></span>
-                                              <span class="TeamPage__secondary" role="cell">Not needed after all</span>
-                                              <span class="TeamPage__state" role="cell"><span>Not given</span></span>
+                                              <span data-col="what" role="cell">Edit <code>src/payments/Pay.razor</code></span>
+                                              <span class="TeamPage__secondary" data-col="given" role="cell"></span>
+                                              <span class="TeamPage__secondary" data-col="used" role="cell">Not needed after all</span>
+                                              <span class="TeamPage__state" data-col="state" role="cell"><span>Not given</span></span>
                                             </div>
                                             <div role="row">
-                                              <span class="TeamPage__ref" role="cell">
+                                              <span class="TeamPage__ref" data-col="task" role="cell">
                                                 <button class="shared-ui__link shared-ui__whole" aria-description="Mobile checkout" type="button">#46</button>
                                               </span>
-                                              <span role="cell">Edit <code>src/layout/Footer.razor</code></span>
-                                              <span class="TeamPage__secondary" role="cell">Yesterday 14:20 to 14:45</span>
-                                              <span class="TeamPage__secondary" role="cell">Undone, its tests failed</span>
-                                              <span class="TeamPage__state" role="cell"><span>Taken back</span></span>
+                                              <span data-col="what" role="cell">Edit <code>src/layout/Footer.razor</code></span>
+                                              <span class="TeamPage__secondary" data-col="given" role="cell">Yesterday 14:20 to 14:45</span>
+                                              <span class="TeamPage__secondary" data-col="used" role="cell">Undone, its tests failed</span>
+                                              <span class="TeamPage__state" data-col="state" role="cell"><span>Taken back</span></span>
                                             </div>
                                           </div>
                                         </div>

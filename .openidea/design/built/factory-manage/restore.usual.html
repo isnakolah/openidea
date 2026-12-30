@@ -172,21 +172,21 @@
                                         <div>
                                           <div class="FactoryView__table records__landed" style="--own-columns: 76px minmax(0, 1fr) 80px 84px 20px;" aria-label="Versions" role="table">
                                             <div class="FactoryView__tableHead" role="row">
-                                              <span role="columnheader">Version</span>
-                                              <span role="columnheader">Task</span>
-                                              <span role="columnheader">When</span>
-                                              <span role="columnheader"></span>
-                                              <span role="columnheader"></span>
+                                              <span data-col="version" role="columnheader">Version</span>
+                                              <span data-col="task" role="columnheader">Task</span>
+                                              <span data-col="when" role="columnheader">When</span>
+                                              <span data-col="act" role="columnheader"></span>
+                                              <span data-col="open" role="columnheader"></span>
                                             </div>
                                             <div class="records__entry" role="rowgroup">
                                               <div role="row">
-                                                <span class="records__strong" role="cell">Version 10</span>
-                                                <span role="cell">
+                                                <span class="records__strong" data-col="version" role="cell">Version 10</span>
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#46</span> Phone layout polish</button>
                                                 </span>
-                                                <span class="records__muted" role="cell">yesterday</span>
-                                                <span class="records__act" role="cell"><span class="records__current">Current</span></span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__muted" data-col="when" role="cell">yesterday</span>
+                                                <span class="records__act" data-col="act" role="cell"><span class="records__current">Current</span></span>
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="yesterday 17:12" aria-expanded="false" aria-label="Details of Version 10" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>
@@ -195,15 +195,15 @@
                                             </div>
                                             <div class="records__entry" role="rowgroup">
                                               <div role="row">
-                                                <span class="records__strong" role="cell">Version 9</span>
-                                                <span role="cell">
+                                                <span class="records__strong" data-col="version" role="cell">Version 9</span>
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#45</span> Menu photos load fast</button>
                                                 </span>
-                                                <span class="records__muted" role="cell">yesterday</span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__muted" data-col="when" role="cell">yesterday</span>
+                                                <span class="records__act" data-col="act" role="cell">
                                                   <button class="Button__button Button__secondary Button__small records__small" aria-label="Restore Version 9" type="button">Restore…</button>
                                                 </span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="yesterday 11:40" aria-expanded="false" aria-label="Details of Version 9" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>
@@ -212,15 +212,15 @@
                                             </div>
                                             <div class="records__entry" role="rowgroup">
                                               <div role="row">
-                                                <span class="records__strong" role="cell">Version 8</span>
-                                                <span role="cell">
+                                                <span class="records__strong" data-col="version" role="cell">Version 8</span>
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#44</span> Payment recovery copy</button>
                                                 </span>
-                                                <span class="records__muted" role="cell">22 Dec</span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__muted" data-col="when" role="cell">22 Dec</span>
+                                                <span class="records__act" data-col="act" role="cell">
                                                   <button class="Button__button Button__secondary Button__small records__small" aria-label="Restore Version 8" type="button">Restore…</button>
                                                 </span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="22 Dec, 14:20" aria-expanded="false" aria-label="Details of Version 8" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>
@@ -229,15 +229,15 @@
                                             </div>
                                             <div class="records__entry" data-open="" role="rowgroup">
                                               <div role="row">
-                                                <span class="records__strong" role="cell">Version 7</span>
-                                                <span role="cell">
+                                                <span class="records__strong" data-col="version" role="cell">Version 7</span>
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#42</span> Finish mobile checkout</button>
                                                 </span>
-                                                <span class="records__muted" role="cell">22 Dec</span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__muted" data-col="when" role="cell">22 Dec</span>
+                                                <span class="records__act" data-col="act" role="cell">
                                                   <button class="Button__button Button__secondary Button__small records__small" aria-label="Restore Version 7" type="button">Restore…</button>
                                                 </span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="22 Dec, 10:58" aria-expanded="true" aria-label="Details of Version 7" data-shown="focus focus-visible" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>
@@ -365,15 +365,15 @@
                                             </div>
                                             <div class="records__entry" role="rowgroup">
                                               <div role="row">
-                                                <span class="records__strong" role="cell">Version 6</span>
-                                                <span role="cell">
+                                                <span class="records__strong" data-col="version" role="cell">Version 6</span>
+                                                <span data-col="task" role="cell">
                                                   <button class="records__task" type="button"><span>#41</span> Booking form</button>
                                                 </span>
-                                                <span class="records__muted" role="cell">22 Dec</span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__muted" data-col="when" role="cell">22 Dec</span>
+                                                <span class="records__act" data-col="act" role="cell">
                                                   <button class="Button__button Button__secondary Button__small records__small" aria-label="Restore Version 6" type="button">Restore…</button>
                                                 </span>
-                                                <span class="records__act" role="cell">
+                                                <span class="records__act" data-col="open" role="cell">
                                                   <button class="Button__iconButton Button__is-small records__toggle" aria-description="22 Dec, 08:52" aria-expanded="false" aria-label="Details of Version 6" title="" type="button">
                                                     <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                                                   </button>

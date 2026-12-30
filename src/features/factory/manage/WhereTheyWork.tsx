@@ -39,7 +39,7 @@ function Count({ field, repository: r, terms, most, edit }: CountProps) {
         ? tx("As many as this machine takes. Change it in the table above.")
         : tx("At most, when there is room on this machine");
     return (
-      <span role="cell" {...tooltipAttrs(tip, undefined, true)}>
+      <span role="cell" data-col={field} {...tooltipAttrs(tip, undefined, true)}>
         {count}
       </span>
     );
@@ -47,7 +47,7 @@ function Count({ field, repository: r, terms, most, edit }: CountProps) {
   const counts = [...new Set([...Array.from({ length: most }, (_, i) => String(i + 1)), chosen[field]])];
   const label = field === "builders" ? tx`Builders at most in ${r.name}` : tx`Testers at most in ${r.name}`;
   return (
-    <span role="cell" data-wrong={edit.read.places[r.id]?.[field] ? "" : undefined}>
+    <span role="cell" data-col={field} data-wrong={edit.read.places[r.id]?.[field] ? "" : undefined}>
       <Select
         aria-label={label}
         aria-description={edit.read.places[r.id]?.[field]}
@@ -59,10 +59,10 @@ function Count({ field, repository: r, terms, most, edit }: CountProps) {
   );
 }
 
-function Command({ name, command }: { name: string; command: string | null }) {
+function Command({ col, name, command }: { col: string; name: string; command: string | null }) {
   const tx = useTx();
   return (
-    <span role="cell">
+    <span role="cell" data-col={col}>
       <span className={styles.lead} aria-hidden="true">
         {tx(name)}
       </span>
@@ -101,6 +101,7 @@ export function WhereTheyWork({ factory, terms, edit }: WhereProps) {
       <GridTable
         label="Builders and Testers of each repository"
         columns={COLUMNS}
+        names={["name", "builders", "testers", "build", "tests", "now"]}
         className={styles.places}
         head={["Repository", "Builders", "Testers", "Build", "Tests", "Now"]}
       >
@@ -111,7 +112,7 @@ export function WhereTheyWork({ factory, terms, edit }: WhereProps) {
           const count = { repository: r, terms, edit };
           return (
             <div key={r.id} role="row" {...keys(r.id)} {...keyTip(tip.filter(Boolean).join("\n"))}>
-              <span role="cell" className={styles.role}>
+              <span role="cell" data-col="name" className={styles.role}>
                 <span aria-hidden="true" data-home={r.home ? "" : undefined}>
                   <Icon name="repository" size={16} />
                 </span>
@@ -119,9 +120,11 @@ export function WhereTheyWork({ factory, terms, edit }: WhereProps) {
               </span>
               <Count field="builders" most={most.builders} {...count} />
               <Count field="testers" most={most.testers} {...count} />
-              <Command name="Build" command={build} />
-              <Command name="Tests" command={tests} />
-              <span role="cell">{tasks.length > 0 ? <Tasks ids={tasks} /> : t("factory.team.nothingNow")}</span>
+              <Command col="build" name="Build" command={build} />
+              <Command col="tests" name="Tests" command={tests} />
+              <span role="cell" data-col="now">
+                {tasks.length > 0 ? <Tasks ids={tasks} /> : t("factory.team.nothingNow")}
+              </span>
             </div>
           );
         })}

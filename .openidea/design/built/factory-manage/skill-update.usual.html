@@ -119,23 +119,23 @@
                 <div>
                   <div class="FactoryView__table records__skills" style="--own-columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px;" aria-label="Skills" role="table">
                     <div class="FactoryView__tableHead" role="row">
-                      <span role="columnheader">Skill</span>
-                      <span role="columnheader">What for</span>
-                      <span role="columnheader">Used by</span>
-                      <span role="columnheader">Last 7 days</span>
-                      <span role="columnheader"></span>
-                      <span role="columnheader"></span>
+                      <span data-col="skill" role="columnheader">Skill</span>
+                      <span data-col="about" role="columnheader">What for</span>
+                      <span data-col="users" role="columnheader">Used by</span>
+                      <span data-col="lately" role="columnheader">Last 7 days</span>
+                      <span data-col="turn" role="columnheader"></span>
+                      <span data-col="open" role="columnheader"></span>
                     </div>
                     <div class="records__entry" role="rowgroup">
                       <div role="row">
-                        <span class="records__off" role="cell"><code>verify</code></span>
-                        <span class="records__off" role="cell">Runs the tests and checks the types</span>
-                        <span role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" role="cell">never</span>
-                        <span class="records__act" role="cell">
+                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                        <span class="records__off" data-col="about" role="cell">Runs the tests and checks the types</span>
+                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                        <span class="records__secondary" data-col="lately" role="cell">never</span>
+                        <span class="records__act" data-col="turn" role="cell">
                           <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
                         </span>
-                        <span class="records__act" role="cell">
+                        <span class="records__act" data-col="open" role="cell">
                           <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
                             <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                           </button>
@@ -144,14 +144,14 @@
                     </div>
                     <div class="records__entry" role="rowgroup">
                       <div role="row">
-                        <span class="records__off" role="cell"><code>verify</code></span>
-                        <span class="records__off" role="cell">Runs the tests only</span>
-                        <span role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" role="cell">never</span>
-                        <span class="records__act" role="cell">
+                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                        <span class="records__off" data-col="about" role="cell">Runs the tests only</span>
+                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                        <span class="records__secondary" data-col="lately" role="cell">never</span>
+                        <span class="records__act" data-col="turn" role="cell">
                           <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
                         </span>
-                        <span class="records__act" role="cell">
+                        <span class="records__act" data-col="open" role="cell">
                           <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
                             <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                           </button>
@@ -160,22 +160,22 @@
                     </div>
                     <div class="records__entry" data-open="" role="rowgroup">
                       <div role="row">
-                        <span role="cell"><code>mobile-layout-check</code></span>
-                        <span class="records__secondary" role="cell">Measures a page at phone widths and records the proof.</span>
-                        <span role="cell">
+                        <span data-col="skill" role="cell"><code>mobile-layout-check</code></span>
+                        <span class="records__secondary" data-col="about" role="cell">Measures a page at phone widths and records the proof.</span>
+                        <span data-col="users" role="cell">
                           <span class="records__faces">
                             <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
                               <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
                             </span>
                           </span>
                         </span>
-                        <span role="cell">2 times</span>
-                        <span class="records__act" role="cell">
+                        <span data-col="lately" role="cell">2 times</span>
+                        <span class="records__act" data-col="turn" role="cell">
                           <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off mobile-layout-check" type="button">
                             Turn Off
                           </button>
                         </span>
-                        <span class="records__act" role="cell">
+                        <span class="records__act" data-col="open" role="cell">
                           <button class="Button__iconButton Button__is-small records__toggle" aria-description="Tester" aria-expanded="true" aria-label="Details of mobile-layout-check" data-shown="focus focus-visible" title="" type="button">
                             <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
                           </button>
