@@ -416,6 +416,10 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
   useLayoutEffect(() => {
     newest.current = handle;
   });
+  const tellFocus = useEffectEvent(() => {
+    focusOn(id);
+    setContext(large ? "factoryDesignCanvas" : "factoryDesignWindow", true);
+  });
   useEffect(() => {
     const call =
       (name: keyof CanvasControls) =>
@@ -439,6 +443,8 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
       fly: (to, options) => newest.current.fly(to, options),
       where: () => newest.current.where(),
     });
+    // It may have the keyboard before it is known.
+    if (root.current?.contains(document.activeElement)) tellFocus();
     return () => {
       off();
       if (flight.current) cancelAnimationFrame(flight.current.frame);
