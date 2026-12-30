@@ -4,7 +4,8 @@ Build spec. The drawings are in `.openidea/design/next/design-view-*`; each head
 They were checked as files and never seen rendered: where a drawing and the product's own part differ in
 spacing or colour, the product's part wins. **[D]** marks a rule the drawings do not show, settled here.
 
-Not to build: `design-view-big/big-wall` (the rejected option). Whole feature = `big-canvas`.
+**Replaced by `SPEC-CANVAS.md`**: 3.1 on the shelf and in a feature, 3.4 and 3.5. Their pages (`design-view-shelf`, `design-view-big`, `design-view-feature`) are out of the book;
+what of them is built is on Built, `factory-design/shelf` and `factory-design/feature`. The list (3.3) and the story line's texts stay as described here.
 
 ## 1. The model
 
@@ -59,7 +60,7 @@ Its step: Approve while anything can be approved; else Choose if a choice is ope
 
 ## 3. The screens
 
-### 3.1 Head — `design-view-feature/feature` usual, several, one-design, narrow; `design-view-shelf/shelf` usual
+### 3.1 Head — now only over an opened design
 
 Path, mark, standing, facts, steps, on one line.
 
@@ -101,7 +102,7 @@ Right-click, feature: Open, Approve (or its step now), Change the Story, separat
 Right-click, design: as `pageItems` today, with "Open the Story" for "Open the Task" and Take Back the Approval added.
 Several rows: Approve. Every row step is also in the menu, so nothing needs hover.
 
-### 3.4 Canvas — `feature` usual; `shelf` usual, waits-for-you; `design-view-big/big-canvas`
+### 3.4 Canvas — replaced, see `SPEC-CANVAS.md`
 
 - **Shelf**: one section per feature: mark, name (button, opens the feature), count, Approve icon.
 - **Feature**: one section per design: mark, name (button, opens the design), its step on the right; frames side by side. Options stand together with their letters A, B.
@@ -109,7 +110,7 @@ Several rows: Approve. Every row step is also in the menu, so nothing needs hove
 - A round badge with the mark sits on a picture when its standing is anything but "Drawn". No drawing: an empty sheet.
 - Pictures are focusable; Enter opens. Cmd+Enter approves what the head shows. **[D]** Pan, zoom and all canvas tools stay as built. Going up a depth puts the design you came from in view and in focus. **[D]**
 
-### 3.5 Empty shelf — `shelf` empty
+### 3.5 Empty shelf — replaced, see `SPEC-CANVAS.md`
 
 `EmptyState`: "Nothing is coming next", one line, buttons "Add Designs…" and "Show Built".
 

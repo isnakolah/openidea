@@ -1,0 +1,31 @@
+.new__window{display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg-app)}
+.new__list{width:264px}
+.new__filter{display:flex;flex:none;align-items:center;gap:var(--space-0-5);height:36px;padding:0 var(--space-2);border-bottom:1px solid var(--border-content);font-variant-numeric:tabular-nums}
+.new__feature,.new__design{gap:var(--space-1-5)}
+.new__design{padding-inline-start:22px}
+.new__noStep{flex:none;width:22px}
+.new__section{position:absolute;display:flex;align-items:center;gap:var(--space-1-5);height:24px}
+.new__section b{font-size:15px}
+.new__blank{padding:0;font-size:12px}
+.new__band{display:grid;grid-template-columns:72px minmax(0,1fr) 220px;align-items:center;gap:var(--space-3);padding:var(--space-1-5) 0;border-bottom:1px solid var(--border-content)}
+.new__line{position:absolute;display:flex;align-items:center;gap:var(--space-1-5);height:24px}
+.new__line>*{flex:none}
+.new__line>.Canvas__title{flex:0 1 auto}
+.new__line b{font-size:12px}
+.new__line>.Canvas__sectionGrow{flex:1}
+.new__stands{color:var(--fg-secondary);font-size:11px;white-space:nowrap}
+.new__say{position:absolute;display:flex;align-items:center;gap:var(--space-1-5);margin:0;color:var(--fg-secondary);line-height:18px}
+.new__say>svg{flex:none}
+.new__say>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.new__sayCut{white-space:nowrap}
+.new__acts{position:absolute;z-index:4;display:flex;align-items:center;gap:var(--space-0-5);padding:4px;border-radius:10px;background:var(--bg-island);box-shadow:0 0 0 1px var(--border-strong),var(--shadow-popup)}
+.new__fresh{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg-elev)}
+.new__find{display:flex;flex:1;align-items:center;gap:var(--space-1-5);min-width:0;padding-inline:var(--space-1-5) 0}
+.new__find input{flex:1;min-width:0}
+.new__band{position:absolute;display:flex;align-items:center;gap:var(--space-1);height:18px;white-space:nowrap}
+.new__band>.Canvas__title{flex:0 1 auto}
+.new__band b{font-size:13px}
+.new__far{position:absolute;overflow:visible}
+.new__farBuilt{fill:var(--bg-control)}
+.new__farNext{fill:var(--accent-soft)}
+.new__farIn{fill:var(--bg-island)}
