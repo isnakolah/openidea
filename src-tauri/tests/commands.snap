@@ -593,6 +593,7 @@ env_reload                                   always             project_host bin
 factory_act                                  trusted            project_host bindings async
 factory_activate                             trusted            project_host bindings async
 factory_attach                               trusted            project_host bindings async
+factory_branches                             always             project_host bindings async
 factory_candidate_diff                       always             project_host bindings async
 factory_cleanup_preview                      always             project_host bindings async
 factory_commit_create                        trusted            project_host bindings async
@@ -842,7 +843,9 @@ jvm_file_presentations                       always             project_host bin
 keep_awake_set_lid                           outside_restricted desktop      bindings async
 keep_awake_status                            always             desktop      bindings async
 kept_picture_make                            always             desktop      bindings async
+kept_pictures_have                           always             desktop      bindings async
 kept_pictures_read                           always             desktop      bindings async
+kept_pictures_room                           always             desktop      bindings async
 languages                                    always             desktop      bindings sync
 light_edit_open                              always             desktop      bindings async
 light_edit_open_untitled                     always             desktop      bindings async
