@@ -371,6 +371,16 @@ describe("the box", () => {
     expect(told().actions?.map((a) => a.label)).toEqual(["Open the Board"]);
   });
 
+  it("has a small canvas without a step or a story at its names; the large one has them", async () => {
+    await ask("pay");
+    const steps = (el: HTMLElement) => within(el).queryAllByRole("button", { name: /^(Approve|Choose)$/ });
+    const small = await inBox().findByRole("region", { name: "Design canvas, The pay" });
+    expect(await within(small).findAllByRole("button", { name: /^Open / })).not.toHaveLength(0);
+    expect(steps(small)).toEqual([]);
+    expect(within(small).queryByText(STORY)).toBeNull();
+    expect(steps(canvas())).not.toHaveLength(0);
+  });
+
   it("makes one story for each design", async () => {
     await ask("pay");
     await click(inBox().getByRole("radio", { name: "One for Each Design" }));

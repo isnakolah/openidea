@@ -50,6 +50,8 @@ export interface NamesProps {
   /** The run a note stands on when its design has more than one. */
   noted?: string | null;
   faded: ReadonlySet<string> | null;
+  /** A small window has no steps and no story at its names: its one step is in its bar. */
+  large: boolean;
   onBand: (key: string) => void;
   onDesign: (key: string) => void;
 }
@@ -83,7 +85,7 @@ function Step({ step, words }: { step: NextStep; words?: boolean }) {
   );
 }
 
-function useBandFacts(book: DesignBook) {
+function useBandFacts(book: DesignBook, steps: boolean) {
   const tx = useTx();
   const features = useMemo(() => new Map(featuresOn(book).map((f) => [f.id, f])), [book]);
   return (band: PlacedBand) => {
@@ -102,7 +104,7 @@ function useBandFacts(book: DesignBook) {
       title,
       standing: feature ? standingOfFeature(feature) : null,
       count: feature ? countOf(feature) : band.kind === "built" ? screens : String(count),
-      step: feature && featureSteps(book, feature)[0],
+      step: steps && feature ? featureSteps(book, feature)[0] : undefined,
     };
   };
 }
@@ -196,7 +198,7 @@ interface RunFacts {
   step: NextStep | undefined;
 }
 
-function useRunFacts(book: DesignBook) {
+function useRunFacts(book: DesignBook, steps: boolean) {
   const tx = useTx();
   return (design: PlacedDesign, run: PlacedRun | null): RunFacts => {
     if (design.entry !== null) {
@@ -210,7 +212,7 @@ function useRunFacts(book: DesignBook) {
         title: page.title,
         standing: isNext ? standingIn(book, page) : null,
         said: isNext ? null : tx("Built"),
-        step: isNext ? rowStep(book, page) : undefined,
+        step: steps && isNext ? rowStep(book, page) : undefined,
       };
     }
     const frame = book.frames.find((f) => f.id === run.of[0]);
@@ -226,7 +228,7 @@ function useRunFacts(book: DesignBook) {
       title: several ? `${page.title}, ${frame.title}` : page.title,
       standing: isFirst ? standingIn(book, page) : null,
       said: null,
-      step: isFirst ? rowStep(book, page) : undefined,
+      step: steps && isFirst ? rowStep(book, page) : undefined,
     };
   };
 }
@@ -275,12 +277,12 @@ function Name({ facts: { title, standing, said, step }, onGo, label, note, style
 }
 
 export function Names(props: NamesProps) {
-  const { book, placement, view, screen, around, notes, noted, faded, onBand, onDesign } = props;
+  const { book, placement, view, screen, around, notes, noted, faded, large, onBand, onDesign } = props;
   const tx = useTx();
   // Approve is off while something is being approved.
   useDesign((s) => s.approving);
-  const bandFacts = useBandFacts(book);
-  const runFacts = useRunFacts(book);
+  const bandFacts = useBandFacts(book, large);
+  const runFacts = useRunFacts(book, large);
   const beside = namesBeside(placement, view.zoom, screen, around);
   if (!screen.width) return null;
 
@@ -333,7 +335,9 @@ export function Names(props: NamesProps) {
             <div className={styles.section} data-band={band.key} style={{ left, top: y, width }}>
               <BandLine {...facts} kind={band.kind} label={tx`Open ${facts.title}`} onGo={() => onBand(band.key)} />
             </div>
-            {feature?.group && !beside && <Story feature={feature} style={{ left, top: y + 26, maxWidth: width }} />}
+            {large && feature?.group && !beside && (
+              <Story feature={feature} style={{ left, top: y + 26, maxWidth: width }} />
+            )}
           </section>
         );
       })}

@@ -888,6 +888,7 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
             notes={notes}
             noted={noted}
             faded={fades}
+            large={large}
             onBand={(band) => fly({ at: "band", band }, { focus: true })}
             onDesign={(design) => fly({ at: "design", design }, { choose: true, focus: true })}
           />
