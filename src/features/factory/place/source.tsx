@@ -6,6 +6,7 @@ import {
   notifications,
   registerAgentSource,
   registerEditorBanner,
+  registerSessionHeaderItem,
   type AgentRecipient,
   type AgentRow,
   type AgentSource,
@@ -27,6 +28,7 @@ import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
 import { planning } from "./planning";
 import { askOfRow, isLeadRow, LEAD_ROW, planningRow, rowsOf, taskOfRow, taskRow } from "./rows";
+import { SessionDesign } from "./SessionDesign";
 import { leadViews, taskViews, type TaskFacts } from "./views";
 import { startHolding } from "./held";
 import { useWorktreeBanner, WorktreeBar } from "./WorktreeBar";
@@ -189,6 +191,7 @@ export function activatePlace(): () => void {
   const stop = [
     registerAgentSource(factorySource),
     registerEditorBanner({ id: "factory.worktree", order: 6, useBanner: useWorktreeBanner, component: WorktreeBar }),
+    registerSessionHeaderItem({ id: "factory.design", order: 30, placement: "transcript", component: SessionDesign }),
     startHolding(),
   ];
   return () => stop.forEach((s) => s());

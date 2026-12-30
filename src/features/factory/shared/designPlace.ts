@@ -1,6 +1,6 @@
 /** Where a small window onto the canvas stands for a design, and what it shows of one that was built since. */
 import { t, type tx as Tx } from "@/platform/i18n";
-import type { AgentEntry, DesignBook, DesignPage, DesignShelf } from "@/platform/ipc";
+import type { AgentEntry, DesignBook, DesignPage, DesignShelf, Message, MessageDesign } from "@/platform/ipc";
 import type { CanvasPlace } from "../design/canvasApi";
 import { atSpot, isToChoose } from "../design/model";
 import type { Placement } from "../design/place";
@@ -89,6 +89,29 @@ export const choiceOf = (book: DesignBook | null | undefined, design: string): D
 // ---------------------------------------------------------------------------
 // The session of a member
 
+/** The last turn of a member's session. `toMs`: nothing it wrote is later; whoever has its name now may write on. */
+export interface MemberTurn {
+  member: string;
+  fromMs: number;
+  toMs: number;
+}
+
+/**
+ * The design the factory's record has for a turn: the last message the member wrote in it carries it. `null` when
+ * it wrote and none does, `undefined` when it wrote nothing.
+ */
+export function designInRecord(
+  messages: Iterable<Pick<Message, "author" | "atMs" | "design">>,
+  { member, fromMs, toMs }: MemberTurn,
+): MessageDesign | null | undefined {
+  let found: MessageDesign | null | undefined;
+  for (const m of messages) {
+    if (m.author !== member || m.atMs < fromMs || m.atMs > toMs) continue;
+    found = m.design ?? found ?? null;
+  }
+  return found;
+}
+
 type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
 
 /** The steps that draw, offer or compare. Reading is none of them. */
@@ -102,7 +125,11 @@ export function placeOfStep(step: ToolEntry): string | null {
   return DRAWN.exec(step.output ?? "")?.[1] ?? null;
 }
 
-/** The design the last turn was about; `null` when it only read, or closed without a message. */
+/**
+ * The design the last turn was about, read from its steps. Only for a turn that left no message in the factory's
+ * record (`designInRecord`): an offer or a comparison names no place in its answer. `null` when it only read, or closed without
+ * a word.
+ */
 export function designOfTurn(entries: readonly AgentEntry[]): string | null {
   const began = entries.findLastIndex((e) => e.type === "user" && !e.steered);
   const turn = entries.slice(began + 1);

@@ -3,7 +3,7 @@ import { tx } from "@/platform/i18n";
 import type { AgentEntry, DesignBook } from "@/platform/ipc";
 import type { Placement } from "../design/place";
 import { tableDesign } from "../sample/design";
-import { choiceOf, designOfTurn, fadedOf, notesOf, placeOfStep, shownOf, startOf } from "./designPlace";
+import { choiceOf, designInRecord, designOfTurn, fadedOf, notesOf, placeOfStep, shownOf, startOf } from "./designPlace";
 
 type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
 
@@ -25,6 +25,22 @@ const drew = step(
   "design_draw",
   'New page checkout-tip, "Tip at checkout".\nDrew checkout-tip/checkout/usual, 300×344.\n',
 );
+
+describe("the design in the factory's record", () => {
+  const design = { spot: "pay-place/checkout-b/usual", shelf: "next" as const };
+  const wrote = (atMs: number, over: object = {}) => ({ author: "Designer-1", atMs, ...over });
+  const turn = { member: "Designer-1", fromMs: 100, toMs: 200 };
+
+  it("is that of the message the member wrote in the turn", () => {
+    expect(designInRecord([wrote(110), wrote(150, { design })], turn)).toBe(design);
+  });
+
+  it("is none when it wrote and only read, and unknown when it wrote nothing in it", () => {
+    expect(designInRecord([wrote(150), wrote(50, { design })], turn)).toBeNull();
+    const others = [wrote(50, { design }), wrote(250, { design }), wrote(150, { author: "Lead", design })];
+    expect(designInRecord(others, turn)).toBeUndefined();
+  });
+});
 
 describe("the place in a step of a session", () => {
   it("is what was drawn or changed", () => {
