@@ -6,8 +6,8 @@ import type { CheckState, StoryDesign, TaskDetail } from "@/platform/ipc";
 import { mo, tooltipAttrs } from "@/ui";
 import { DesignWindow, flyTo, openLargeCanvas } from "../design/canvasApi";
 import { useDesign, wantBook } from "../design/state";
-import { shownOf, WINDOW_HEIGHT, type ShownDesign } from "../shared/designPlace";
-import { BuiltSince, keyOfStart, useStart } from "../shared/DesignPeek";
+import { notesOf, shownOf, WINDOW_HEIGHT, type ShownDesign } from "../shared/designPlace";
+import { keyOfStart, useStart } from "../shared/DesignPeek";
 import styles from "./checkList.module.css";
 
 /** Stands for the name in its sentence, which every language orders in its own way. */
@@ -40,7 +40,6 @@ export function useStoryWindow({ card, story }: Pick<TaskDetail, "card" | "story
   const start = useStart(all);
   const id = `story:${card.id}`;
   const at = marked === null ? undefined : shown.get(marked);
-  const now = at ?? all.find((s) => !s.gone);
   const title = story?.feature?.title ?? designs[0]?.title ?? "";
   return {
     shown,
@@ -61,8 +60,8 @@ export function useStoryWindow({ card, story }: Pick<TaskDetail, "card" | "story
           height={WINDOW_HEIGHT}
           label={tx`Design canvas, ${title}`}
           marked={at && [at.design]}
+          notes={notesOf(all, tx)}
         />
-        {now?.since != null && <BuiltSince title={now.since} />}
       </div>
     ),
   };

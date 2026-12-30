@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { tx } from "@/platform/i18n";
 import type { AgentEntry, DesignBook } from "@/platform/ipc";
 import type { Placement } from "../design/place";
 import { tableDesign } from "../sample/design";
-import { choiceOf, designOfTurn, fadedOf, placeOfStep, shownOf, startOf } from "./designPlace";
+import { choiceOf, designOfTurn, fadedOf, notesOf, placeOfStep, shownOf, startOf } from "./designPlace";
 
 type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
 
@@ -132,6 +133,19 @@ describe("where a window over several designs starts", () => {
     expect(startOf([at("a", true), at("b")], null)).toEqual(at("b").start);
     expect(startOf([], null)).toBeNull();
   });
+});
+
+it("says behind a built screen's name which designs it was", () => {
+  const became = (since: string | null, design = "booking") => ({
+    start: { at: "design" as const, design },
+    design,
+    title: "Checkout",
+    since,
+    gone: false,
+  });
+  expect([...notesOf([became("Tip at checkout"), became("Where Pay goes"), became(null, "email")], tx)]).toEqual([
+    ["booking", "Tip at checkout, built since, Where Pay goes, built since"],
+  ]);
 });
 
 it("fades what is unticked in the approve box, and nothing else", () => {

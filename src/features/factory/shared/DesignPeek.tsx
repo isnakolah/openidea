@@ -5,7 +5,7 @@ import type { DesignPage, DesignShelf } from "@/platform/ipc";
 import { IconButton, tooltipAttrs } from "@/ui";
 import { DesignWindow, openLargeCanvas, usePlacement, type CanvasPlace } from "../design/canvasApi";
 import { choose, useDesign, wantBook } from "../design/state";
-import { choiceOf, shownOf, startOf, WINDOW_HEIGHT, type ShownDesign } from "./designPlace";
+import { choiceOf, notesOf, shownOf, startOf, WINDOW_HEIGHT, type ShownDesign } from "./designPlace";
 import styles from "./DesignPeek.module.css";
 
 /** Where a window over several designs starts. It stays there when the book changes around them. */
@@ -21,12 +21,6 @@ export function useStart(shown: readonly ShownDesign[]): CanvasPlace | null {
 
 /** Another key is another window: it starts anew. */
 export const keyOfStart = (start: CanvasPlace): string => JSON.stringify(start);
-
-/** That the screen in the window is what a proposal became. */
-export function BuiltSince({ title }: { title: string }) {
-  const tx = useTx();
-  return <p className={styles.since}>{tx`${title}, built since`}</p>;
-}
 
 /** The one step an offered design waits for: the option that is recommended, else the choice itself. */
 function ChoiceStep({ page, place, onChosen }: { page: DesignPage; place: CanvasPlace; onChosen: () => void }) {
@@ -76,7 +70,8 @@ export function DesignPeek({ of, spot, shelf }: DesignPeekProps) {
   // The same message may be on the screen twice.
   const id = `${of}:${useId()}`;
   const here = useRef<HTMLDivElement>(null);
-  const { start, design, title, since } = shownOf(book, spot, shelf);
+  const shown = shownOf(book, spot, shelf);
+  const { start, design, title } = shown;
   const page = choiceOf(book, design);
   return (
     <div ref={here} className={styles.peek} data-design-window={of}>
@@ -86,6 +81,7 @@ export function DesignPeek({ of, spot, shelf }: DesignPeekProps) {
         start={start}
         height={WINDOW_HEIGHT}
         label={tx`Design canvas, ${title ?? design}`}
+        notes={notesOf([shown], tx)}
         still
         bar={
           page && (
@@ -98,7 +94,6 @@ export function DesignPeek({ of, spot, shelf }: DesignPeekProps) {
           )
         }
       />
-      {since !== null && <BuiltSince title={since} />}
     </div>
   );
 }

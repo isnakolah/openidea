@@ -1,4 +1,5 @@
 /** Where a small window onto the canvas stands for a design, and what it shows of one that was built since. */
+import { t, type tx as Tx } from "@/platform/i18n";
 import type { AgentEntry, DesignBook, DesignPage, DesignShelf } from "@/platform/ipc";
 import type { CanvasPlace } from "../design/canvasApi";
 import { atSpot, isToChoose } from "../design/model";
@@ -63,6 +64,18 @@ export function startOf(shown: readonly ShownDesign[], placement: Placement | nu
   return line?.designs.every((d) => keys.has(d)) && line.designs.length === keys.size
     ? { at: "band", band: all.key }
     : first.start;
+}
+
+/** The words behind the names of built screens, by design: which proposals they were. */
+export function notesOf(shown: readonly ShownDesign[], tx: typeof Tx): ReadonlyMap<string, string> {
+  const notes = new Map<string, string>();
+  for (const { design, since: title } of shown) {
+    if (title === null) continue;
+    const before = notes.get(design);
+    const note = tx`${title}, built since`;
+    notes.set(design, before === undefined ? note : [before, note].join(t("factory.comma")));
+  }
+  return notes;
 }
 
 /** The designs that stand back in the approve box. */

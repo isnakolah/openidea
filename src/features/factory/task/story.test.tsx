@@ -30,9 +30,14 @@ vi.mock("../design/canvasApi", async (load) => ({
   ...(await load<object>()),
   ...canvas,
   usePlacement: () => null,
-  DesignWindow: ({ id, start, label, marked, height }: DesignWindowProps) => (
+  DesignWindow: ({ id, start, label, marked, notes, height }: DesignWindowProps) => (
     <div role="region" aria-label={label} data-id={id} data-start={JSON.stringify(start)} data-height={height}>
       {marked?.join()}
+      {[...(notes ?? [])].map(([design, note]) => (
+        <i key={design} data-note={design}>
+          {note}
+        </i>
+      ))}
     </div>
   ),
 }));
@@ -105,7 +110,7 @@ it("shows the built screen when the design has left Coming Next, and goes nowher
   useDesign.setState({ book: { ...book, pages, left } });
   const list = criteria(storyTask());
   expect(startOf()).toEqual({ at: "spot", spot: "booking/checkout" });
-  expect(list.getByText("Where Pay goes, built since")).toBeVisible();
+  expect(list.getByText("Where Pay goes, built since")).toHaveAttribute("data-note", "booking");
   const gone = line(TIP_PAGE).getByRole("button");
   expect(gone).toHaveTextContent("Tip at checkout");
   expect(gone).toHaveAttribute("aria-disabled", "true");
