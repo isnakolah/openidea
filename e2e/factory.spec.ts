@@ -16,6 +16,8 @@ const SCREENS = {
     "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask StandupWriting StandupLongName",
   design:
     "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark DesignBuiltShelf DesignNext DesignConflict DesignUnreadable DesignMakeTask",
+  canvas:
+    "CanvasWholeUsual CanvasWholeOnTheWay CanvasWholeNextBand CanvasWholeFar CanvasWholeLoading CanvasWholeEmpty CanvasWholeNarrow CanvasLarge CanvasNearProposal CanvasNearOptions CanvasNearSelected CanvasNearOpened CanvasNearKeyboard CanvasNearCannotBeDrawn CanvasNearLongNames CanvasKindsUsual CanvasFindUsual CanvasFindThere CanvasFollowUsual CanvasInStoryUsual CanvasInStoryMoved CanvasInStoryActivity CanvasInStoryBuiltSince CanvasInStoryGone CanvasInChatUsual CanvasAtApprovalUsual",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
   onePage:
     "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskDecisions TaskDecisionsLight TaskLight TaskNarrow TaskNarrowDetails TaskFailedNarrow TaskAnswered TaskAnsweredLight TicketNarrow TicketUnfollowed TicketUnfollowedLight TicketNew TicketFollowed TicketWork TicketWorkLight FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",

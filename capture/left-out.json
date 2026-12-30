@@ -1,4 +1,5 @@
 {
+  "scene:CanvasLarge": "Only for the performance cases: a book of 1,500 states.",
   "scene:ChangesOtherFiles": "It never stands still: the diff of the whole file makes itself longer without end.",
   "scene:ChangesReadme": "It never stands still: the diff of the whole file makes itself longer without end.",
   "scene:LightBoard": "The same screen as Main, in Islands Light.",
