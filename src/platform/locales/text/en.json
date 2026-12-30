@@ -19068,5 +19068,7 @@
   "Show It Above": "Show It Above",
   "Design: Earlier Drawing": "Design: Earlier Drawing",
   "Design: Later Drawing": "Design: Later Drawing",
-  "The drawing of now is kept as an earlier one.": "The drawing of now is kept as an earlier one."
+  "The drawing of now is kept as an earlier one.": "The drawing of now is kept as an earlier one.",
+  "One design waits for your choice": "One design waits for your choice",
+  "{count} designs wait for your choice": "{count} designs wait for your choice"
 }

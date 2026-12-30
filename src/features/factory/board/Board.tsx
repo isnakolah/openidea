@@ -71,7 +71,7 @@ import { SetAside } from "./SetAside";
 import { BoardTools } from "./Tools";
 import { TurnedOff } from "./TurnedOff";
 import { undoOnBoard } from "./undo";
-import { keepReview, keptReview, setView, useBoardView } from "./view";
+import { keepReview, keptReview, setView, useBoardView, viewOf } from "./view";
 import { WorkBar } from "./WorkBar";
 import { useWorkEntries, useWorkView } from "./workViews";
 import styles from "./board.module.css";
@@ -149,6 +149,16 @@ function Work({ factory }: { factory: FactorySnapshot }) {
   // The shown view draws its own controls into the row of the views.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const sync = syncOf(factory);
+  const shown = usePaneShown();
+  const { projectId } = factory;
+  // Left on a view that is a page by now: that page comes in its place, and the board is under it from then on.
+  const page = resume ? undefined : entry?.page;
+  useEffect(() => {
+    if (!shown || !page) return;
+    void page().finally(() => {
+      if (viewOf(projectId).view === current) setView(projectId, { view: "board" });
+    });
+  }, [shown, page, projectId, current]);
   return (
     <div className={styles.work}>
       <BoardNotes factory={factory} />

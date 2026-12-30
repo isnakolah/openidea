@@ -216,7 +216,7 @@ test("the same views are over every page of the Work tab, and Board is the board
   done();
 });
 
-test("the design book is a page of the Work tab: named in the bar while it shows, and no view of it", async ({
+test("the design book is a page of the Work tab: its tab is always in the bar, and marked while it shows", async ({
   page,
 }) => {
   const done = await open(page, "DesignBook");
@@ -227,11 +227,7 @@ test("the design book is a page of the Work tab: named in the bar while it shows
   await views(page).getByRole("button", { name: "Board" }).click();
   await expect(current).toHaveText("Board");
   await expect(entry).toBeHidden();
-  await expect(views(page).getByRole("button", { name: "Design", exact: true })).toHaveCount(0);
-  await page.evaluate(async () => {
-    const actions = "/src/platform/actions.ts";
-    await (await import(/* @vite-ignore */ actions)).executeAction("factory.design.open");
-  });
+  await views(page).locator("[data-work-view=design]").click();
   await expect(entry).toBeVisible();
   await expect(current).toHaveText("Design");
   done();

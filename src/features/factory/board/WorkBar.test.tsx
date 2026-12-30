@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   provideBrowserPages,
   provideEditorService,
@@ -7,6 +7,7 @@ import {
   type EditorInput,
 } from "@/workbench/contributions";
 import { TOOLTIP_DELAY, TooltipHost } from "@/ui/Tooltip";
+import { DESIGN_KIND } from "../design/kind";
 import { workScenes } from "../sample/board";
 import { samplePages } from "../sample/browserPages";
 import { useFactory } from "../store";
@@ -211,6 +212,63 @@ it("shows the running result under Browser once the person has no page of their 
   fireEvent.click(screen.getByRole("button", { name: "Browser" }));
   expect(openInput).not.toHaveBeenCalled();
   expect(viewOf(factory.projectId).view).toBe("browser");
+});
+
+describe("Design, which is a page and nothing else", () => {
+  const open = vi.fn(async () => true);
+  beforeEach(() => {
+    open.mockClear();
+    off.push(
+      registerWorkView({ id: "design", page: open, dot: () => "One design waits for your choice", render: () => null }),
+      registerEditorKind({ kind: DESIGN_KIND, component: () => null, title: () => "Design", icon: () => "document" }),
+    );
+  });
+
+  it("has its tab without the page, which a press opens", () => {
+    render(<WorkBar factory={factory} slot={() => {}} />);
+    expect(inRow()).toEqual(["board", "standup", "design", "browser", "health"]);
+    const tab = tabs()[2]!;
+    expect(within(tab).getByRole("img", { name: "One design waits for your choice" })).toBeInTheDocument();
+    expect(current()).toHaveTextContent("Board");
+    fireEvent.click(tab);
+    expect(open).toHaveBeenCalledOnce();
+    // Under the page Work stays on the view it was on.
+    expect(viewOf(factory.projectId).view).toBe("board");
+  });
+
+  it("is the marked tab over its page, once, and leads on from there and back", () => {
+    const over = render(<PageBar input={page(DESIGN_KIND)} slot={() => {}} />);
+    expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Design", "Browser", "Factory"]);
+    expect(current()).toHaveTextContent("Design");
+    fireEvent.click(current());
+    expect(open).not.toHaveBeenCalled();
+    expect(more()).not.toContain("Design");
+    vi.mocked(openTab).mockClear();
+    fireEvent.click(tabs()[0]!);
+    expect(openTab).toHaveBeenCalledWith(BOARD);
+    over.unmount();
+    render(<WorkBar factory={factory} slot={() => {}} />);
+    fireEvent.click(tabs()[2]!);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("gives way into More Pages, opens from there, and comes back", () => {
+    render(<WorkBar factory={factory} slot={() => {}} />);
+    resize(320);
+    expect(inRow()).toEqual(["board", "standup", "health"]);
+    expect(more().slice(0, 2)).toEqual([expect.stringContaining("Design"), "Browser"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Design/ }));
+    expect(open).toHaveBeenCalledOnce();
+    resize(1000);
+    expect(tabs().map((t) => t.dataset.workView)).toEqual(inRow());
+    expect(screen.getAllByRole("button", { name: /^Design/ })).toHaveLength(1);
+  });
+
+  it("is opened by what asks for the view by its name", async () => {
+    await openWorkView("design");
+    expect(open).toHaveBeenCalledOnce();
+    expect(viewOf(factory.projectId).view).toBe("board");
+  });
 });
 
 it("keeps a card that is being written while another view is looked at", () => {
