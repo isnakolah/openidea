@@ -160,7 +160,7 @@
 }
 .board__lane {
   display: flex;
-  flex: 0 0 calc((100cqi - var(--rail)) / var(--shown));
+  flex: 0 0 calc((100cqi - var(--rail)) / min(var(--shown), var(--columns, 5)));
   box-sizing: border-box;
   flex-direction: column;
   min-width: 0;

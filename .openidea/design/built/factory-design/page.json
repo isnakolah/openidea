@@ -275,9 +275,21 @@
       ]
     },
     {
+      "id": "chosen-without-factory",
+      "title": "A choice is made without a factory",
+      "x": 32580,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "chosen", "title": "Option A is chosen" }
+      ]
+    },
+    {
       "id": "foundations",
       "title": "Foundations in the Book",
-      "x": 32580,
+      "x": 34060,
       "y": 0,
       "width": 1400,
       "height": 828,

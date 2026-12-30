@@ -209,6 +209,32 @@ export const designScreens: Screen[] = [
       },
     ],
   }),
+  page(
+    "chosen-without-factory",
+    "A choice is made without a factory",
+    async (at) => {
+      await openScene(at, "DesignNext");
+      await at.evaluate(async () => {
+        await (await window.load("features/factory/sample/client.ts")).sampleClient.turnOff();
+        await (await window.load("features/factory/store.ts")).refreshFactory();
+      });
+      await row(at, /^Staff view/).click();
+      await expect(at.getByRole("button", { name: "Choose A", exact: true })).toBeVisible();
+    },
+    {
+      states: [
+        USUAL,
+        {
+          id: "chosen",
+          title: "Option A is chosen",
+          async do(at) {
+            await at.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
+            await expect(at.getByRole("region", { name: "Option A, By time" })).toContainText("Chosen");
+          },
+        },
+      ],
+    },
+  ),
   page("foundations", "Foundations in the Book", (at) => openScene(at, "DesignBookDark"), {
     states: [
       { id: "usual", title: "Typography", do: tokens("type") },

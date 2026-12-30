@@ -86,18 +86,25 @@
                         <div class="view-EditorArea__placeView">
                           <div class="page__page">
                             <div class="page__body">
-                              <section class="page__head" aria-label="Nothing for the team">
+                              <section class="page__head" aria-label="Ready to start">
                                 <header>
                                   <h1>
-                                    <span class="motion__count"><span class="motion__now">Nothing for the team</span></span>
+                                    <span class="motion__count"><span class="motion__now">Ready to start</span></span>
                                   </h1>
-                                  <span class="page__sub" role="status">
-                                    <span class="motion__count"><span class="motion__now">Hand a card to the team to start.</span></span>
+                                  <span class="page__sub page__wholeSub" role="status">
+                                    <span class="motion__count">
+                                      <span class="motion__now">
+                                        Nothing is changed yet. Starting adds one folder, .openidea/factory. Each task works on a branch of its own; yours stay as they are.
+                                      </span>
+                                    </span>
                                   </span>
                                   <button class="Button__iconButton Button__is-large" aria-expanded="false" aria-haspopup="menu" aria-label="More Actions" title="" type="button">
                                     <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
                                   </button>
-                                  <button class="Button__button Button__primary page__cant" aria-description="Hand a card to the team to start." aria-disabled="true" type="button">Start</button>
+                                  <button class="Button__button Button__primary" aria-keyshortcuts="Meta+Enter" data-shown="focus focus-visible" type="button">
+                                    Start the Factory
+                                    <kbd class="Kbd__kbd page__keys">⌘↵</kbd>
+                                  </button>
                                 </header>
                                 <div class="page__facts" aria-label="What was found" role="group">
                                   <div role="presentation">
@@ -127,6 +134,11 @@
                                     </button>
                                   </div>
                                   <div role="presentation">
+                                    <button class="page__fact page__cell" aria-expanded="false" aria-haspopup="menu" aria-label="Branch: main" type="button">
+                                      <span class="page__name">Branch</span>
+                                      <span class="page__value">main</span>
+                                      <span class="page__more" aria-hidden="true"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></span>
+                                    </button>
                                     <button class="page__fact page__cell" aria-expanded="false" aria-haspopup="menu" aria-label="Finished work: Pull request to main" type="button">
                                       <span class="page__name">Finished work</span>
                                       <span class="page__value">Pull request to main</span>
@@ -171,7 +183,7 @@
                               </section>
                               <div class="page__board">
                                 <div class="plan-plan__board">
-                                  <div class="board__frame">
+                                  <div class="board__frame" style="--columns: 4;">
                                     <div class="board__lanes" style="overflow:hidden">
                                       <section class="board__lane">
                                         <header class="board__laneHead">
@@ -186,7 +198,7 @@
                                         </header>
                                         <div class="board__cards" style="overflow:hidden">
                                           <div class="board__slot">
-                                            <div class="card__card card__mirror" data-shown=" focus-within">
+                                            <div class="card__card card__mirror">
                                               <div class="card__top">
                                                 <span class="card__ref">ORD-733</span>
                                                 <span class="card__priority card__high" aria-label="High priority in Jira" role="img">
@@ -197,7 +209,7 @@
                                                   <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
                                                 </button>
                                               </div>
-                                              <button class="card__open" aria-current="true" data-shown="focus focus-visible" tabindex="0" type="button">Refuse orders after closing</button>
+                                              <button class="card__open" tabindex="0" type="button">Refuse orders after closing</button>
                                               <div class="card__body">
                                                 <span class="card__where">
                                                   <span class="card__ticket">

@@ -203,6 +203,9 @@
   .page__head h1 {
     margin-right: auto;
   }
+  .page__head .page__without {
+    display: none;
+  }
 }
 .page__grow {
   flex: 1 1 0;
@@ -237,11 +240,6 @@
   line-height: 17px;
   overflow-wrap: anywhere;
 }
-.page__head .page__cant, .page__head .page__cant:not(:disabled):hover, .page__head .page__cant:not(:disabled)[data-shown~="hover"] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--border-content);
-  color: var(--fg-faint);
-}
 .page__spin {
   display: inline-flex;
 }
@@ -255,6 +253,21 @@
   display: grid;
   align-content: start;
   min-width: 0;
+}
+.page__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.page__offer > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .page__fact {
   position: relative;

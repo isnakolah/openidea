@@ -130,7 +130,7 @@
                             </div>
                             <div class="board__shown">
                               <div class="board__board">
-                                <div class="board__frame">
+                                <div class="board__frame" style="--columns: 3;">
                                   <div class="board__lanes" style="overflow:hidden">
                                     <section class="board__lane">
                                       <header class="board__laneHead">
@@ -429,7 +429,7 @@
                                               <span class="card__priority card__high" aria-label="High priority" role="img">
                                                 <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="12" width="12"></svg>
                                               </span>
-                                              <span class="card__chip" aria-label="In its own worktree. No pull request yet" role="img">
+                                              <span class="card__chip" aria-label="In its own worktree" role="img">
                                                 <svg class="icons__icon icons__mono" data-icon="branch" aria-hidden="true" height="12" width="12"></svg>
                                               </span>
                                               <span class="card__grow"></span>
@@ -454,19 +454,6 @@
                                           </div>
                                         </div>
                                       </div>
-                                    </section>
-                                    <section class="board__lane">
-                                      <header class="board__laneHead">
-                                        <span class="StatusMark__mark StatusMark__review" data-status="review">
-                                          <svg class="icons__icon icons__mono" data-icon="status-review@14" aria-hidden="true" height="14" width="14"></svg>
-                                        </span>
-                                        <h2>In review</h2>
-                                        <span class="board__count">
-                                          <span class="motion__count"><span class="motion__now">0</span></span>
-                                        </span>
-                                        <span class="board__laneNote"></span>
-                                      </header>
-                                      <div class="board__cards" style="overflow:hidden"></div>
                                     </section>
                                     <button class="board__rail" aria-expanded="false" aria-label="Show Done, 1 task" type="button">
                                       <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>

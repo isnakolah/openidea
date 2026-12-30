@@ -82,9 +82,53 @@
       ]
     },
     {
+      "id": "factory-start-branch",
+      "title": "Software Factory, the branch it works from",
+      "x": 7672,
+      "y": 0,
+      "width": 231,
+      "height": 66,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-start-jira",
+      "title": "Software Factory, Jira offered before the start",
+      "x": 7983,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-start-without-tasks",
+      "title": "Software Factory, started without tasks",
+      "x": 9463,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-start-set-aside",
+      "title": "Software Factory, what a start without tasks sets aside",
+      "x": 10943,
+      "y": 0,
+      "width": 360,
+      "height": 178,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
       "id": "factory-manage",
       "title": "Software Factory, Factory",
-      "x": 7672,
+      "x": 11383,
       "y": 0,
       "width": 1400,
       "height": 900,
@@ -95,7 +139,7 @@
     {
       "id": "welcome",
       "title": "Welcome",
-      "x": 9152,
+      "x": 12863,
       "y": 0,
       "width": 800,
       "height": 650,
@@ -108,7 +152,7 @@
     {
       "id": "welcome-first",
       "title": "Welcome, before the first project",
-      "x": 10032,
+      "x": 13743,
       "y": 0,
       "width": 800,
       "height": 650,

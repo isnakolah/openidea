@@ -831,18 +831,18 @@ function JiraTickets(): Scene {
     approvals: status === "completed" ? 2 : 0,
   });
   const tickets = [
-    jiraCard(60, "ORD-692", "Call the validation on save and confirm", "planned"),
-    jiraCard(61, "ORD-799", "Rehearse the disaster recovery in nonprod", "review", {
+    jiraCard(60, "ORD-692", "Validate the address on save", "planned"),
+    jiraCard(61, "ORD-799", "Rehearse the restore from backup", "review", {
       status: "Review",
       category: "indeterminate",
-      pullRequests: [pr(8801, "active", "feature/ORD-799-dr-rehearsal")],
+      pullRequests: [pr(8801, "active", "feature/ORD-799-restore-rehearsal")],
     }),
-    jiraCard(62, "ORD-670", "Store SCRA level overrides", "testing", {
+    jiraCard(62, "ORD-670", "Store discount overrides per customer", "testing", {
       status: "Testing",
       category: "indeterminate",
-      pullRequests: [pr(8790, "completed", "feature/ORD-670-scra-overrides")],
+      pullRequests: [pr(8790, "completed", "feature/ORD-670-discount-overrides")],
     }),
-    jiraCard(63, "ORD-819", "Override SCRA levels page for QoI users", "review", {
+    jiraCard(63, "ORD-819", "Discount overrides page for support users", "review", {
       kind: "following",
       status: "Review",
       category: "indeterminate",
