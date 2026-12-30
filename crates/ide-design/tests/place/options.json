@@ -1,0 +1,153 @@
+{
+  "about": "Options side by side, also the one that was not chosen, and what was built under them; several proposals for one screen.",
+  "book": {
+    "groups": [
+      {
+        "id": "choice"
+      },
+      {
+        "id": "shop"
+      }
+    ],
+    "pages": [
+      {
+        "id": "pick",
+        "shelf": "next",
+        "group": "choice",
+        "choice": "B",
+        "built": {
+          "picture": "picture-1",
+          "frames": [
+            {
+              "frame": "pick/b",
+              "state": "usual",
+              "document": "document-1"
+            },
+            {
+              "frame": "pick/b",
+              "state": "paid"
+            }
+          ]
+        },
+        "frames": [
+          {
+            "id": "a",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "option": "A"
+          },
+          {
+            "id": "b",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              },
+              {
+                "id": "paid"
+              }
+            ],
+            "option": "B"
+          }
+        ]
+      },
+      {
+        "id": "open",
+        "shelf": "next",
+        "group": "choice",
+        "choice": "open",
+        "frames": [
+          {
+            "id": "a",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "option": "A",
+            "becomes": "shop/cart"
+          },
+          {
+            "id": "b",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "option": "B",
+            "becomes": "shop/cart"
+          },
+          {
+            "id": "c",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "becomes": "shop/cart"
+          }
+        ]
+      },
+      {
+        "id": "shop",
+        "shelf": "built",
+        "group": "shop",
+        "frames": [
+          {
+            "id": "cart",
+            "width": 1000,
+            "height": 500,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "places": {
+    "sheet": [2160, 5630],
+    "bands": [
+      ["coming:choice", 390, 3950, 2],
+      ["built:shop", 5130, 500, 1]
+    ],
+    "lines": [
+      ["coming:choice", 240, 2210],
+      ["coming:choice", 2370, 4340],
+      ["built:shop", 4980, 5630]
+    ],
+    "titles": [],
+    "designs": [
+      ["pick", 0, 390, 2080, 1820],
+      ["open", 0, 2520, 2080, 1820],
+      ["shop", 0, 5130, 1000, 500]
+    ],
+    "frames": [
+      ["pick/a/usual", "option", 0, 390, 1000, 500],
+      ["pick/b/usual", "option", 1080, 390, 1000, 500],
+      ["pick/b/paid", "option", 0, 1050, 1000, 500],
+      ["pick/b/usual#built", "asBuilt", 0, 1710, 1000, 500],
+      ["pick/b/paid#built", "asBuilt", 1080, 1710, 1000, 500],
+      ["shop/cart/usual@open", "built", 0, 2520, 1000, 500],
+      ["open/a/usual", "option", 0, 3180, 1000, 500],
+      ["open/b/usual", "option", 1080, 3180, 1000, 500],
+      ["open/c/usual", "proposal", 0, 3840, 1000, 500],
+      ["shop/cart/usual", "built", 0, 5130, 1000, 500]
+    ],
+    "coming": [["shop/cart/usual", "open/a/usual"]]
+  }
+}

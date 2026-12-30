@@ -185,6 +185,8 @@
     "search_5k/dense_limit": 20000,
     "search_dense_files/24x40k_limit": 20000,
 
+    "design/place_1500": 20000,
+
     "plugins/load_50": 20000,
     "plugins/cold_activation": 30000,
     "plugins/syntax_highlights_2k_lines": 50000,

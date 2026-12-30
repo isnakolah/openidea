@@ -21,6 +21,7 @@ pub mod markup;
 pub mod model;
 pub mod names;
 pub mod old;
+pub mod place;
 pub mod private;
 pub mod readme;
 mod saved;
