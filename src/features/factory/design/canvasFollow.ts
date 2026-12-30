@@ -34,6 +34,15 @@ function shareOf({ x, y }: DesignPresence): Point | undefined {
 
 const isThere = (m: Member) => m.state !== "gone" && m.state !== "idle";
 
+/** Who went somewhere last, first. The book keeps its members in one order wherever they go. */
+export function lastMoved(before: DesignBook | undefined, book: DesignBook, order: readonly string[]): string[] {
+  const placeIn = (b: DesignBook | undefined, name: string) =>
+    JSON.stringify(b?.present.find((p) => p.member === name));
+  const names = book.present.map((p) => p.member);
+  const moved = names.filter((name) => placeIn(before, name) !== placeIn(book, name)).reverse();
+  return [...new Set([...moved, ...order.filter((name) => names.includes(name)), ...names])];
+}
+
 export interface Watched {
   /** The switch. */
   on: boolean;
@@ -43,6 +52,8 @@ export interface Watched {
   book: DesignBook | undefined;
   placement: Placement | null;
   factory: Pick<FactorySnapshot, "members"> | null | undefined;
+  /** Members by name, as `lastMoved` has them. */
+  order: readonly string[];
 }
 
 /**
@@ -50,17 +61,17 @@ export interface Watched {
  * something last; for a task the canvas goes along with nobody else.
  */
 export function followFor(watched: Watched): Omit<CanvasFollow, "onLeft"> | null {
-  const { on, target, left, book, placement, factory } = watched;
+  const { on, target, left, book, placement, factory, order } = watched;
   if (!on || !target) return null;
   if (!book || !placement || !factory) return { agents: [], goAlong: !left };
   const isFollowed = (m: Member) => target.type !== "task" || (m.task === target.task && m.role !== "lead");
   const first: AgentOnCanvas[] = [];
   const others: AgentOnCanvas[] = [];
-  // The book has the newest last.
-  for (const presence of [...book.present].reverse()) {
-    const member = factory.members.find((m) => m.name === presence.member);
-    const frame = member && isThere(member) ? placedOf(placement, presence) : null;
-    if (!member || !frame) continue;
+  for (const name of order) {
+    const presence = book.present.find((p) => p.member === name);
+    const member = factory.members.find((m) => m.name === name);
+    const frame = presence && member && isThere(member) ? placedOf(placement, presence) : null;
+    if (!presence || !member || !frame) continue;
     const at = shareOf(presence);
     const agent = { name: calledIn(member.name, factory.members), frame: frame.key, ...(at && { at }) };
     (isFollowed(member) ? first : others).push(agent);
@@ -72,6 +83,8 @@ export function followFor(watched: Watched): Omit<CanvasFollow, "onLeft"> | null
 export function startCanvasFollow(): () => void {
   let left = false;
   let told = "null";
+  const now = useDesign.getState().book;
+  let order = now ? lastMoved(undefined, now, []) : [];
   const tell = () => {
     const { target } = useFollow.getState();
     const { book } = useDesign.getState();
@@ -79,10 +92,10 @@ export function startCanvasFollow(): () => void {
     const on = isOn();
     if (!on) left = false;
     const placement = on ? placementNow() : null;
-    const follow = followFor({ on, target, left, book, placement, factory });
-    const now = JSON.stringify(follow);
-    if (now === told) return;
-    told = now;
+    const follow = followFor({ on, target, left, book, placement, factory, order });
+    const text = JSON.stringify(follow);
+    if (text === told) return;
+    told = text;
     followOnCanvas(follow && { ...follow, onLeft });
   };
   const onLeft = () => {
@@ -91,7 +104,9 @@ export function startCanvasFollow(): () => void {
   };
   const offs = [
     useDesign.subscribe((s, before) => {
-      if (s.book !== before.book) tell();
+      if (s.book === before.book) return;
+      order = s.book ? lastMoved(before.book, s.book, order) : [];
+      tell();
     }),
     useFollow.subscribe((s, before) => {
       if (s.target === before.target) return;

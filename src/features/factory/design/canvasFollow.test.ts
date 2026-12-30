@@ -6,7 +6,7 @@ import { lead, member } from "../sample/people";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import type { CanvasFollow } from "./canvasApi";
-import { followFor, openDrawn, spotOfStep, startCanvasFollow, type Watched } from "./canvasFollow";
+import { followFor, lastMoved, openDrawn, spotOfStep, startCanvasFollow, type Watched } from "./canvasFollow";
 import { placeBook } from "./place";
 import { useDesign } from "./state";
 
@@ -39,6 +39,7 @@ const watch = (over: Partial<Watched> = {}): Watched => {
     book,
     placement: placeBook(book),
     factory: team,
+    order: lastMoved(undefined, book, []),
     ...over,
   };
 };
@@ -97,6 +98,16 @@ describe("what the canvas is told", () => {
     expect(follow?.agents).toHaveLength(2);
     expect(follow?.goAlong).toBe(false);
   });
+});
+
+it("puts whoever went somewhere last first, though the book keeps their order", () => {
+  const before = bookWith(on("Designer", TIP), on("Designer-2", "email/no-table"));
+  const after = bookWith(on("Designer", "email/header"), on("Designer-2", "email/no-table"));
+  expect(lastMoved(before, after, ["Designer-2", "Designer"])).toEqual(["Designer", "Designer-2"]);
+  expect(lastMoved(after, { ...after }, ["Designer", "Designer-2"])).toEqual(["Designer", "Designer-2"]);
+  expect(lastMoved(after, bookWith(on("Designer-2", "email/no-table")), ["Designer", "Designer-2"])).toEqual([
+    "Designer-2",
+  ]);
 });
 
 describe("the switch", () => {
