@@ -114,6 +114,15 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
           for (const toEnd of await page.getByRole("button", { name: "Jump to Latest" }).all())
             // oxlint-disable-next-line no-await-in-loop -- there is one, or none
             await toEnd.dispatchEvent("click");
+          // What stands over the message field may go and come back in between, which leaves the end a little below.
+          await page.getByRole("log").evaluateAll((logs) => {
+            for (const log of logs)
+              if (
+                !log.querySelector(":scope > [data-news]") &&
+                log.scrollHeight - log.scrollTop - log.clientHeight < 40
+              )
+                log.scrollTop = log.scrollHeight;
+          });
           if (WRITES_TO_LEAD.has(name)) await holdFocus(page.getByRole("textbox", { name: "Message", exact: true }));
           // The caret stands behind the words, wherever it was when they came.
           if (name === "MotionAsk") await page.keyboard.press("End");

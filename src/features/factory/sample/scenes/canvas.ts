@@ -120,6 +120,10 @@ const NEW = [`${TIP}/declined`, "reminder/message/usual"];
 const drawing = async () => {
   await changeBook((book) => drawnAgain(book, NEW, { present: [designerOn(NEW[0]!)] }));
   follow({ type: "everyone" });
+  // The line of Follow makes the canvas lower, before or after it went along: it ends at the same place either way.
+  await drawn(() => document.querySelector("[data-follow-line]"));
+  await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+  flyTo({ at: "spot", spot: NEW[0]! });
 };
 
 /** The page of the story of Pay and tip. `messages`: what its activity has besides. */
