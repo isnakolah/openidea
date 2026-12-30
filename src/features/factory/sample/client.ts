@@ -276,7 +276,7 @@ function buildQuick(scene: Scene, id: number, line: string): void {
     () => {
       const card = scene.factory!.cards.find((c) => c.id === id);
       if (!card?.quick || card.state !== "building") return;
-      const workedMs = card.quick.workedMs + now() - card.sinceMs;
+      const workedMs = (card.quick.workedMs ?? 0) + now() - card.sinceMs;
       const quick = { ...card.quick, tokens: card.quick.tokens + 26_000, workedMs };
       putQuick(scene, id, { quick, candidate: nextLetter(card.candidate), sinceMs: now() }, "result");
     },

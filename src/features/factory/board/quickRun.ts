@@ -38,8 +38,9 @@ export const isKept = (card: Pick<TaskCard, "state" | "quick">) => card.state ==
  */
 export function workedFor({ quick, state, sinceMs }: Pick<TaskCard, "quick" | "state" | "sinceMs">, now: number) {
   if (!quick) return null;
-  if (state === "building" && sinceMs > 0) return quick.workedMs + Math.max(0, now - sinceMs);
-  return quick.workedMs || null;
+  const before = quick.workedMs ?? 0;
+  if (state === "building" && sinceMs > 0) return before + Math.max(0, now - sinceMs);
+  return before || null;
 }
 
 /** What its card says meanwhile; a runner that tells nothing until it ends gives no number. */

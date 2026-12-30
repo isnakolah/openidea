@@ -4,6 +4,7 @@ import { tx } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, LeadChange, TaskCard } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { repositoryId } from "../shared/repository";
+import { HOME } from "../shared/repositoryTypes";
 import { act, loadTask, onlyHere } from "../store";
 import { focusCard } from "./menu";
 import { openQuestion, quickAsk } from "./quickRun";
@@ -69,7 +70,7 @@ async function sayKept(factory: FactorySnapshot, card: TaskCard): Promise<void> 
   if (version === null) return;
   const at = repositoryId(card);
   const earlier = factory.versions
-    .filter((v) => v.number < version && repositoryId(v) === at)
+    .filter((v) => v.number < version && (v.repository || HOME) === at)
     .reduce((newest, v) => Math.max(newest, v.number), 0);
   const body = await provenBy(id);
   notifications().notify({
