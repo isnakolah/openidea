@@ -178,127 +178,121 @@
                                         <section class="TeamPage__part" aria-label="Workflow">
                                           <header>
                                             <h2>Workflow</h2>
+                                            <div class="ChoiceGroup__segmented" aria-label="Workflow" role="radiogroup">
+                                              <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" type="button">
+                                                <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Quick</span></span>
+                                              </button>
+                                              <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                                <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">With Checks</span></span>
+                                              </button>
+                                            </div>
                                             <span class="new__cost">1 agent for a task</span>
                                           </header>
-                                          <div class="new__inline">
-                                            <div class="new__wfHead">
-                                              <div class="ChoiceGroup__segmented" aria-label="Workflow" role="radiogroup">
-                                                <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" type="button">
-                                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Quick</span></span>
-                                                </button>
-                                                <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
-                                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">With Checks</span></span>
-                                                </button>
+                                          <ol class="new__plan">
+                                            <li class="new__cell">
+                                              <div>
+                                                <span class="new__slot">
+                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>You ask</b>
+                                                <span class="new__note">On the board</span>
                                               </div>
-                                              <span class="new__cost">1 agent for a task</span>
-                                            </div>
-                                            <ul class="new__steps">
-                                              <li>
-                                                <label>
-                                                  <span class="new__nobox"></span>
-                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>You ask</b>
-                                                  <span>On the board</span>
-                                                </label>
-                                              </li>
-                                              <li class="new__out">
-                                                <label>
+                                            </li>
+                                            <li class="new__cell new__out">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" type="checkbox">
                                                     <span class="Checkbox__box" aria-hidden="true"></span>
                                                   </span>
-                                                  <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>Checks first</b>
-                                                  <span>The Lead writes what must be true</span>
-                                                </label>
-                                              </li>
-                                              <li>
-                                                <label>
+                                                </span>
+                                                <b>Checks first</b>
+                                                <span class="new__note">The Lead writes what must be true</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" checked="" disabled="" type="checkbox">
                                                     <span class="Checkbox__box new__fixed Checkbox__on" aria-hidden="true">
                                                       <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
                                                     </span>
                                                   </span>
-                                                  <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>Build</b>
-                                                  <span>A Builder, in a folder and branch of its own</span>
-                                                </label>
-                                              </li>
-                                              <li class="new__out">
-                                                <label>
+                                                </span>
+                                                <b>Build</b>
+                                                <span class="new__note">A Builder, in a folder and branch of its own</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell new__out">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" type="checkbox">
                                                     <span class="Checkbox__box" aria-hidden="true"></span>
                                                   </span>
-                                                  <span class="RoleFace__face RoleFace__committer" style="width: 18px; height: 18px;" aria-label="Committer" data-role="committer" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-committer" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>Clean commits</b>
-                                                  <span>A Committer</span>
-                                                </label>
-                                              </li>
-                                              <li class="new__out">
-                                                <label>
+                                                </span>
+                                                <b>Clean commits</b>
+                                                <span class="new__note">A Committer</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell new__out">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" type="checkbox">
                                                     <span class="Checkbox__box" aria-hidden="true"></span>
                                                   </span>
-                                                  <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>Test</b>
-                                                  <span>A Tester, in another copy</span>
-                                                </label>
-                                              </li>
-                                              <li title="Nobody else looks at a quick task">
-                                                <label>
+                                                </span>
+                                                <b>Test</b>
+                                                <span class="new__note">A Tester, in another copy</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell" title="Nobody else looks at a quick task">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" checked="" disabled="" type="checkbox">
                                                     <span class="Checkbox__box new__fixed Checkbox__on" aria-hidden="true">
                                                       <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
                                                     </span>
                                                   </span>
-                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
-                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
-                                                  </span>
-                                                  <b>You look</b>
-                                                  <span>It runs in front of you</span>
-                                                </label>
-                                              </li>
-                                              <li>
-                                                <label>
+                                                </span>
+                                                <b>You look</b>
+                                                <span class="new__note">It runs in front of you</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell">
+                                              <label>
+                                                <span class="new__slot">
                                                   <span class="Checkbox__boxWrap">
                                                     <input class="Checkbox__native" checked="" disabled="" type="checkbox">
                                                     <span class="Checkbox__box new__fixed Checkbox__on" aria-hidden="true">
                                                       <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
                                                     </span>
                                                   </span>
-                                                  <span class="new__ico"><svg class="icons__icon icons__mono" data-icon="test-passed" aria-hidden="true" height="14" width="14"></svg></span>
-                                                  <b>Whole suite</b>
-                                                  <span><code>npm test</code>, once, with it in main</span>
-                                                </label>
-                                              </li>
-                                              <li>
-                                                <label>
-                                                  <span class="new__nobox"></span>
+                                                </span>
+                                                <b>Whole suite</b>
+                                                <span class="new__note"><code>npm test</code>, once, with it in main</span>
+                                              </label>
+                                            </li>
+                                            <li class="new__cell">
+                                              <div>
+                                                <span class="new__slot">
                                                   <span class="new__ico"><svg class="icons__icon icons__mono" data-icon="git-merge" aria-hidden="true" height="14" width="14"></svg></span>
-                                                  <b>Lands</b>
-                                                  <span></span>
-                                                </label>
-                                                <button class="Select__trigger Select__chip Chip__surface" aria-expanded="false" aria-haspopup="listbox" aria-label="Where it lands" type="button">
-                                                  <span class="Select__value">In main</span>
-                                                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                                                </button>
-                                              </li>
-                                            </ul>
-                                          </div>
+                                                </span>
+                                                <b>Lands</b>
+                                                <span class="new__note">
+                                                  <button class="Select__trigger Select__chip Chip__surface" aria-expanded="false" aria-haspopup="listbox" aria-label="Where it lands" type="button">
+                                                    <span class="Select__value">In main</span>
+                                                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                                                  </button>
+                                                </span>
+                                              </div>
+                                            </li>
+                                          </ol>
                                         </section>
                                         <div class="FactoryView__table TeamPage__team" style="--own-columns: 104px 52px 128px 96px 148px minmax(0, 1fr);" aria-label="Team" role="table">
                                           <div class="FactoryView__tableHead" role="row">
