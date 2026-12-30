@@ -57,7 +57,7 @@ import { DecisionRow } from "./DecisionRow";
 import { useShownInChat } from "./exchange";
 import { historyLines } from "./historyLines";
 import { HistoryRow } from "./HistoryRow";
-import { holdPlace, letGo, scrollerOf } from "./holdPlace";
+import { holdPlace, isHolding, letGo, scrollerOf } from "./holdPlace";
 import { useKnownDossier } from "./jira";
 import { useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { usePlace } from "./open";
@@ -268,6 +268,16 @@ type Kept =
   | { of: "row"; scroller: HTMLElement; row: string; top: number }
   | { of: "head" | "more"; el: HTMLElement; top: number; stuck: boolean };
 
+/** Less of a row than this under the header is the end of what was read before: `scroll-margin` leaves as much. */
+const SLIVER = 12;
+
+/** Where a row stands on the screen, also while its picture is still on the way there. */
+function topOf(row: Element): number {
+  const { transform } = getComputedStyle(row);
+  const late = transform && transform !== "none" ? new DOMMatrix(transform).m42 : 0;
+  return row.getBoundingClientRect().top - late;
+}
+
 const rowsIn = (root: Element | null) => [...(root?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
 
 /** One entry of the list, and the rows that are in it: itself, or those it counts. */
@@ -298,7 +308,8 @@ interface HeldProps {
 
 /**
  * What arrives above the row the person reads does not push it away. While the top of the list is in view
- * nothing is held: there new rows are meant to be seen. WebKit does not do this by itself.
+ * nothing is held: there new rows are meant to be seen. WebKit does not do this by itself. What is above the row may
+ * also open or fold for a while after the change, or change without the list: the row is held through that too.
  *
  * Another tab, filter or order changes the list under its header, and the header stays where it is. So does the row
  * under it, wherever the other list has it, through as many changes as the person makes without scrolling. A list
@@ -310,6 +321,58 @@ class Held extends Component<HeldProps> {
   private reading: Read | null = null;
   /** Where the last change put something; there still, nobody has scrolled since. */
   private put: { el: Element; top: number } | null = null;
+  private scroller: HTMLElement | null = null;
+  /** The row under the header, and how far the page was scrolled then; nothing while the top of the list is in view. */
+  private under: { row: HTMLElement; top: number; at: number } | null = null;
+  private stop: (() => void) | null = null;
+
+  componentDidMount() {
+    const root = this.props.list.current;
+    const scroller = root && scrollerOf(root);
+    if (!scroller) return;
+    this.scroller = scroller;
+    const watch = new ResizeObserver(this.keep);
+    for (const child of scroller.children) watch.observe(child);
+    scroller.addEventListener("scroll", this.keep, { passive: true });
+    this.stop = () => {
+      watch.disconnect();
+      scroller.removeEventListener("scroll", this.keep);
+    };
+    this.look();
+  }
+
+  componentWillUnmount() {
+    this.stop?.();
+  }
+
+  /** Takes in which row is under the header now. */
+  private look() {
+    const { scroller } = this;
+    const root = this.props.list.current;
+    this.under = null;
+    if (!root || !scroller?.scrollTop) return;
+    const head = root.closest("[data-activity]")?.querySelector("header");
+    // Under the header, which stays at the top.
+    const edge = scroller.getBoundingClientRect().top + (head?.getBoundingClientRect().height ?? 0);
+    if (root.getBoundingClientRect().top >= edge) return;
+    const row = rowsIn(root).find((el) => el.getBoundingClientRect().bottom > edge + SLIVER);
+    if (row) this.under = { row, top: topOf(row), at: scroller.scrollTop };
+  }
+
+  /** Puts the row back where it was, unless somebody scrolled. */
+  private readonly keep = () => {
+    const { scroller, under } = this;
+    if (!scroller) return;
+    const at = scroller.scrollTop;
+    // The browser scrolls a page back that got too short: nobody did that.
+    const cut = under !== null && at < under.at && at + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if (!under?.row.isConnected || isHolding(scroller) || (at !== under.at && !cut)) return this.look();
+    const moved = topOf(under.row) - under.top;
+    if (Math.abs(moved) >= 1) scroller.scrollTop += moved;
+    under.at = scroller.scrollTop;
+    // The page ends before it: it is read where it is now.
+    if (Math.abs(topOf(under.row) - under.top) >= 1) this.look();
+  };
 
   /** `read` with what is around it in the list as it was. */
   private readingOf(read: HTMLElement, entries: readonly Entry[]): Read {
@@ -343,9 +406,11 @@ class Held extends Component<HeldProps> {
 
   getSnapshotBeforeUpdate(prev: HeldProps): Kept | null {
     const { list, what, whole } = this.props;
+    const { scroller } = this;
     const root = list.current;
-    const scroller = root && scrollerOf(root);
     if (!root || !scroller) return null;
+    // What changed above it since the last frame has moved it already.
+    this.keep();
     const section = root.closest<HTMLElement>("[data-activity]");
     const head = section?.querySelector<HTMLElement>("header");
     if (prev.what !== what) {
@@ -365,15 +430,16 @@ class Held extends Component<HeldProps> {
       return el ? { of: "more", el, top: el.getBoundingClientRect().top, stuck: false } : null;
     }
     if (prev.whole !== whole || !scroller.scrollTop) return null;
-    // Under the header, which stays at the top.
-    const edge = scroller.getBoundingClientRect().top + (head?.getBoundingClientRect().height ?? 0);
-    if (root.getBoundingClientRect().top >= edge) return null;
-    const row = rowsIn(root).find((el) => el.getBoundingClientRect().bottom > edge);
-    return row ? { of: "row", scroller, row: row.dataset.key!, top: row.getBoundingClientRect().top } : null;
+    const { under } = this;
+    return under && { of: "row", scroller, row: under.row.dataset.key!, top: under.top };
   }
 
   componentDidUpdate(_props: unknown, _state: unknown, kept: Kept | null) {
-    if (!kept) return;
+    if (kept) this.putBack(kept);
+    this.look();
+  }
+
+  private putBack(kept: Kept) {
     if (kept.of !== "row") {
       const section = kept.el.closest("[data-activity]")!;
       const { height } = kept.el.getBoundingClientRect();
@@ -391,7 +457,7 @@ class Held extends Component<HeldProps> {
       return holdPlace(el, top);
     }
     const row = rowsIn(this.props.list.current).find((el) => el.dataset.key === kept.row);
-    const moved = row ? row.getBoundingClientRect().top - kept.top : 0;
+    const moved = row ? topOf(row) - kept.top : 0;
     if (Math.abs(moved) >= 1) kept.scroller.scrollTop += moved;
   }
 
