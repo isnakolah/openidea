@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import type { DecisionKind } from "@/platform/ipc";
-import { provideNotificationService, useWebRunConfigs } from "@/workbench/contributions";
+import {
+  provideEditorService,
+  provideNotificationService,
+  useWebRunConfigs,
+  type EditorService,
+} from "@/workbench/contributions";
 import { notificationServiceImpl } from "@/workbench/notificationStore";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
@@ -260,11 +265,19 @@ describe("the question of a quick task", () => {
 
   it("links the place that failed, and has nothing to run there", async () => {
     const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+    const openFile = vi.fn(async () => {});
+    provideEditorService({ openFile } as unknown as EditorService);
     const shown = ask("QuickSuiteFails");
     expect(popover()).toHaveTextContent("Nothing has landed. home.test.tsx:9 counts the lines of the home page.");
     expect(shown.queryByRole("button", { name: "See It Running" })).toBeNull();
     fireEvent.click(shown.getByRole("button", { name: "home.test.tsx:9" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(openFile).toHaveBeenCalledWith("/dev/orders.worktrees/56/src/pages/home.test.tsx", {
+        selection: { line: 8, col: 0 },
+        focus: true,
+      }),
+    );
     expect(run).not.toHaveBeenCalled();
     expect(currentScene()!.factory!.decisions).toHaveLength(1);
   });
