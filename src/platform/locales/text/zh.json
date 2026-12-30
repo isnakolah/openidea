@@ -25603,6 +25603,7 @@
   "The approval is taken back.": "批准已撤回。",
   "Work has begun on #{number}.": "#{number} 的工作已开始。",
   "Approve Again": "再次批准",
+  "Go There": "前往",
   "Waits to be picked up": "等待接手",
   "{built} of {total} built": "已构建 {built} / {total}",
   "Picked up by {name}": "由 {name} 接手",
