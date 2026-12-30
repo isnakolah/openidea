@@ -3,19 +3,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignDrawing, DesignDrawingOf, DesignRead, KeptPictureOf } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
 import { useRemote } from "@/platform/remote";
+import { tableDesign } from "../sample/design";
+import { pictureOf } from "./CanvasFrames";
 import {
   AGAIN_MS,
   forgetKeptPictures,
   keptPicturesMoving,
+  MOST_AHEAD,
   MOST_HELD,
+  ROOM_MS,
+  STILL_MS,
   pictureWait,
   useKeptPicture,
   wantKeptPictures,
   type WantedPicture,
 } from "./keptPictures";
+import { placementOf } from "./placement";
+import { useDesign } from "./state";
 
 const host = vi.hoisted(() => ({
   read: vi.fn<(of: KeptPictureOf[]) => Promise<unknown>>(),
+  have: vi.fn<(of: KeptPictureOf[]) => Promise<unknown>>(),
+  room: vi.fn<() => Promise<unknown>>(),
   make: vi.fn<(of: KeptPictureOf, html: string) => Promise<unknown>>(),
   drawing: vi.fn<(of: DesignDrawingOf) => Promise<DesignDrawing>>(),
   design: vi.fn<(known: string | null) => Promise<DesignRead>>(),
@@ -25,7 +34,13 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
   return {
     ...ipc,
     isTauri: () => true,
-    commands: { ...ipc.commands, keptPicturesRead: host.read, keptPictureMake: host.make },
+    commands: {
+      ...ipc.commands,
+      keptPicturesRead: host.read,
+      keptPicturesHave: host.have,
+      keptPicturesRoom: host.room,
+      keptPictureMake: host.make,
+    },
   };
 });
 vi.mock("../client", () => ({ factoryClient: () => ({ drawing: host.drawing, design: host.design }) }));
@@ -65,6 +80,8 @@ beforeEach(() => {
   finish = [];
   usePlatform.setState({ os: "macos" });
   host.read.mockReset().mockImplementation(async (of) => ok(of.map((one) => disk.get(one.digest) ?? null)));
+  host.have.mockReset().mockImplementation(async (of) => ok(of.map((one) => disk.has(one.digest))));
+  host.room.mockReset().mockResolvedValue(ok(true));
   host.drawing.mockReset().mockResolvedValue({ document: "<p>ORD-123</p>", problem: null });
   host.design.mockReset().mockResolvedValue(bookNow());
   host.make.mockReset().mockImplementation(
@@ -93,40 +110,42 @@ const finishOne = async () => {
 };
 
 describe("making", () => {
-  it("makes one at a time, the nearest first, from the document as the canvas draws it", async () => {
+  it("hands over no more than are drawn at once, the nearest first, as the canvas draws them", async () => {
     host.drawing.mockResolvedValue({ document: "<p>ORD-123</p><script>go()</script>", problem: null });
-    wantKeptPictures([want("near"), want("far")]);
+    wantKeptPictures(["near", "a", "b", "far"].map(want));
     await flush();
-    expect(made()).toEqual(["near"]);
+    expect(made()).toEqual(["near", "a", "b"]);
     const [of, html] = host.make.mock.calls[0]!;
     expect(of).toEqual({ digest: "near", ...SIZE });
     expect(html).toContain("Content-Security-Policy");
     expect(html).not.toContain("script>");
     await finishOne();
-    expect(made()).toEqual(["near", "far"]);
+    expect(made()).toEqual(["near", "a", "b", "far"]);
     await finishOne();
-    expect(host.make).toHaveBeenCalledTimes(2);
+    expect(host.make).toHaveBeenCalledTimes(4);
   });
 
   it("goes on with what is wanted now, not with what was", async () => {
-    wantKeptPictures([want("a"), want("b")]);
+    wantKeptPictures(["a", "b", "c", "s", "t"].map(want));
     await flush();
-    wantKeptPictures([want("c")]);
+    wantKeptPictures([want("late"), want("t")]);
     await finishOne();
     await finishOne();
-    expect(made()).toEqual(["a", "c"]);
+    await finishOne();
+    expect(made()).toEqual(["a", "b", "c", "late", "t"]);
   });
 
   it("serves the nearest of every canvas, and stops for one that went", async () => {
-    wantKeptPictures([want("a"), want("b")]);
+    keptPicturesMoving(true);
+    wantKeptPictures([want("a"), want("b"), want("c")]);
     wantKeptPictures([want("s"), want("t")], "story");
+    keptPicturesMoving(false);
     await flush();
-    await finishOne();
-    expect(made()).toEqual(["a", "s"]);
+    expect(made()).toEqual(["a", "s", "b"]);
     wantKeptPictures([], "story");
     await finishOne();
     await finishOne();
-    expect(made()).toEqual(["a", "s", "b"]);
+    expect(made()).toEqual(["a", "s", "b", "c"]);
   });
 
   it("begins nothing while any canvas moves", async () => {
@@ -164,12 +183,11 @@ describe("making", () => {
     expect(host.make).not.toHaveBeenCalled();
   });
 
-  it("asks for no picture of an empty document or of none", async () => {
-    host.drawing.mockResolvedValueOnce({ document: "<body> </body>", problem: null });
+  it("asks for no picture where there is no document", async () => {
     host.drawing.mockResolvedValueOnce({ document: null, problem: "It is too large" });
-    wantKeptPictures([want("empty"), want("none")]);
+    wantKeptPictures([want("none")]);
     await flush();
-    expect(host.drawing).toHaveBeenCalledTimes(2);
+    expect(host.drawing).toHaveBeenCalledTimes(1);
     expect(host.make).not.toHaveBeenCalled();
   });
 
@@ -222,6 +240,114 @@ describe("making", () => {
     await flush();
     expect(host.read).not.toHaveBeenCalled();
     expect(host.drawing).not.toHaveBeenCalled();
+  });
+});
+
+describe("making ahead", () => {
+  /** One for each picture of the book, in the order they stand. */
+  let all: WantedPicture[] = [];
+  let hasFocus = true;
+  const press = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+  const nameOf = ({ digest, size }: WantedPicture) => `${digest} ${size.width}x${size.height}`;
+
+  beforeEach(() => {
+    const book = tableDesign();
+    useDesign.setState({ ...useDesign.getInitialState(), book, stamp: "now" }, true);
+    host.design.mockResolvedValue({ stamp: "now", book: null });
+    const found = placementOf(book).frames.flatMap((f) => pictureOf(book, f) ?? []);
+    all = [...new Map(found.map((one) => [nameOf(one), one])).values()];
+    hasFocus = true;
+    vi.spyOn(document, "hasFocus").mockImplementation(() => hasFocus);
+  });
+  afterEach(() => {
+    forgetKeptPictures();
+    useDesign.setState(useDesign.getInitialState(), true);
+    vi.restoreAllMocks();
+  });
+
+  /** What is in view has its picture; the first ones ahead are under way. */
+  async function seen(...wanted: WantedPicture[]) {
+    for (const one of wanted) disk.set(one.digest, `data:${one.digest}`);
+    wantKeptPictures(wanted);
+    await flush();
+  }
+
+  it("fills the rest of the book once what is in view is there, and leaves a place for what comes", async () => {
+    await seen(all[0]!);
+    expect(made()).toHaveLength(MOST_AHEAD);
+    expect(made()).not.toContain(all[0]!.digest);
+    const late = all.findLast((one) => !made().includes(one.digest))!;
+    wantKeptPictures([late]);
+    await flush();
+    expect(made().at(-1)).toBe(late.digest);
+    // Nothing more is begun ahead while it is made.
+    await finishOne();
+    expect(host.make).toHaveBeenCalledTimes(MOST_AHEAD + 1);
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    for (let i = 0; i < 2 * all.length && finish.length; i++) await finishOne();
+    const names = host.make.mock.calls.map(([of]) => `${of.digest} ${of.width}x${of.height}`);
+    expect(new Set(names).size).toBe(names.length);
+    for (const one of all) expect(disk.has(one.digest)).toBe(true);
+  });
+
+  it("makes nothing ahead before a canvas has shown something", async () => {
+    wantKeptPictures([]);
+    await flush();
+    expect(host.room).not.toHaveBeenCalled();
+    expect(host.make).not.toHaveBeenCalled();
+  });
+
+  it("makes nothing again that an earlier start kept", async () => {
+    for (const one of all) disk.set(one.digest, "data:kept");
+    await seen(all[0]!);
+    await act(() => vi.advanceTimersByTimeAsync(10 * ROOM_MS));
+    expect(host.have).toHaveBeenCalledTimes(1);
+    expect(host.drawing).not.toHaveBeenCalled();
+  });
+
+  it("stops at a key and goes on when the person is still again", async () => {
+    await seen(all[0]!);
+    press();
+    await finishOne();
+    await finishOne();
+    expect(host.make).toHaveBeenCalledTimes(MOST_AHEAD);
+    await act(() => vi.advanceTimersByTimeAsync(STILL_MS - 1));
+    expect(host.make).toHaveBeenCalledTimes(MOST_AHEAD);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(host.make).toHaveBeenCalledTimes(2 * MOST_AHEAD);
+  });
+
+  it("draws what is looked at also while the person types", async () => {
+    await seen(all[0]!);
+    press();
+    const late = all.findLast((one) => !made().includes(one.digest))!;
+    wantKeptPictures([late]);
+    await flush();
+    expect(made().at(-1)).toBe(late.digest);
+  });
+
+  it("waits while the computer has no room, and while another window is in front", async () => {
+    host.room.mockResolvedValue(ok(false));
+    await seen(all[0]!);
+    expect(host.make).not.toHaveBeenCalled();
+    host.room.mockResolvedValue(ok(true));
+    hasFocus = false;
+    await act(() => vi.advanceTimersByTimeAsync(2 * ROOM_MS));
+    expect(host.make).not.toHaveBeenCalled();
+    hasFocus = true;
+    window.dispatchEvent(new Event("focus"));
+    await flush();
+    expect(host.make).toHaveBeenCalledTimes(MOST_AHEAD);
+  });
+
+  it("makes what left the view before what was never in it", async () => {
+    const left = all.at(-1)!;
+    keptPicturesMoving(true);
+    wantKeptPictures([left]);
+    await seen(all[0]!);
+    keptPicturesMoving(false);
+    await flush();
+    expect(made()[0]).toBe(left.digest);
   });
 });
 

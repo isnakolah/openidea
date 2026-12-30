@@ -807,6 +807,24 @@ async fn the_right_stamp_sends_no_book() {
     assert_ne!(shown(&second, "work-board/bar"), shown(&third, "work-board/bar"));
 }
 
+/// A kept picture is known by the digest: with the times in it a checkout threw every picture away.
+#[tokio::test]
+async fn shared_files_written_again_as_they_were_change_no_drawing() {
+    let shop = Shop::new().await;
+    let css = "/* src/board/board.module.css */\n.board__bar {\n  display: block;\n}\n";
+    shop.put("styles/board.css", css);
+    shop.sync().await;
+    let first = read(&shop.factory, &shop.paths, None).await.unwrap();
+    let file = std::fs::File::options().write(true).open(shop.file("styles/board.css")).unwrap();
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600)).unwrap();
+    shop.sync().await;
+    assert_eq!(read(&shop.factory, &shop.paths, Some(&first.stamp)).await.unwrap().book, None);
+    // The same length, so that only what it holds tells.
+    shop.put("styles/board.css", &css.replace("block", "table"));
+    shop.sync().await;
+    assert!(read(&shop.factory, &shop.paths, Some(&first.stamp)).await.unwrap().book.is_some());
+}
+
 #[tokio::test]
 async fn without_a_factory_the_book_is_read_from_its_files_and_nothing_is_written() {
     let dir = tempfile::tempdir().unwrap();

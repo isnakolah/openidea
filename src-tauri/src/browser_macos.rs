@@ -1079,10 +1079,13 @@ pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeR
     })
 }
 
-/// Shows `html`, a page without an address, and answers when it is ready.
-pub async fn load_html(app: &AppHandle, id: u32, html: String) -> IdeResult<LoadState> {
+/// Shows `html`, a page without an address, in an unseen view made `size` large, and answers when it is ready.
+pub async fn load_html(app: &AppHandle, id: u32, html: String, size: (f64, f64)) -> IdeResult<LoadState> {
     let rx = on_main(app, move |_| {
         let h = handles(id)?;
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(size.0, size.1));
+        h.container.setFrame(frame);
+        h.web.setFrame(frame);
         let rx = h.shared.expect_load();
         unsafe { drop(h.web.loadHTMLString_baseURL(&NSString::from_str(&html), None)) };
         Ok(rx)
@@ -1226,22 +1229,28 @@ pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option
         let rep = bitmap(image)?;
         jpeg(&rep, quality)
     };
-    Ok(base64::engine::general_purpose::STANDARD.encode(shoot(app, id, max_pixels, encode).await?))
+    Ok(base64::engine::general_purpose::STANDARD.encode(shoot(app, id, max_pixels, false, encode).await?))
 }
 
-/// The page as a JPEG at most `max_pixels` wide; `None` when it is one flat colour, so was not drawn.
+/// The page as a JPEG at most `max_pixels` wide; `None` when it is one flat colour, so was not drawn. The page
+/// stands still already, so it is taken as it is: a screen update may be long in coming for a view nobody sees.
+/// Only when that shows nothing is one waited for.
 pub async fn picture(app: &AppHandle, id: u32, quality: f64, max_pixels: f64) -> IdeResult<Option<Vec<u8>>> {
-    shoot(app, id, Some(max_pixels), move |image| {
+    let encode = move |image: &NSImage| {
         let rep = bitmap(image)?;
         if is_blank(&rep) { Ok(None) } else { jpeg(&rep, quality).map(Some) }
-    })
-    .await
+    };
+    match shoot(app, id, Some(max_pixels), true, encode).await {
+        Ok(Some(picture)) => Ok(Some(picture)),
+        _ => shoot(app, id, Some(max_pixels), false, encode).await,
+    }
 }
 
 async fn shoot<T: Send + 'static>(
     app: &AppHandle,
     id: u32,
     max_pixels: Option<f64>,
+    as_it_is: bool,
     encode: impl Fn(&NSImage) -> IdeResult<T> + Send + 'static,
 ) -> IdeResult<T> {
     on_main_later(app, Duration::from_secs(10), move |_, reply| {
@@ -1256,7 +1265,7 @@ async fn shoot<T: Send + 'static>(
                 let _: () = msg_send![&*configuration, setSnapshotWidth: &*width];
             }
             let waits: bool = msg_send![&*configuration, respondsToSelector: sel!(setAfterScreenUpdates:)];
-            if hidden && waits {
+            if (hidden || as_it_is) && waits {
                 let _: () = msg_send![&*configuration, setAfterScreenUpdates: false];
             }
             configuration

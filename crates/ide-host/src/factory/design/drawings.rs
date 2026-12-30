@@ -1,7 +1,7 @@
 //! What the Design page shows: the book with its stamp, and one drawing at a time as a whole document.
 
 use super::approvals::{self, Approvals};
-use super::sync::{Desk, all_marks, desk, page_css, shared_marks};
+use super::sync::{Desk, all_marks, desk, page_css, shared_contents, shared_marks};
 use super::{DesignDifferences, DesignDrawing, DesignDrawingOf, DesignRead, gather};
 use crate::ops::blocking;
 use ide_core::{IdeError, IdeResult};
@@ -26,6 +26,8 @@ pub(super) struct Cache {
     /// The record's revision and the state of the styles it was made of.
     book: Option<((u32, String), DesignRead)>,
     shared: Option<(String, Arc<Shared>)>,
+    /// The state of the shared files, and the digest of what they hold.
+    contents: Option<(String, String)>,
     /// The newest last.
     documents: Vec<(String, String)>,
     /// The book of a project without a factory, and the state of the files it was read from.
@@ -108,6 +110,19 @@ fn css_mark(root: &Path, page: &DesignPage) -> String {
     digest(page_css(root, page))
 }
 
+/// The digest of what the shared files hold, read again only when a file of them changed.
+fn contents(desk: &Desk, root: &Path) -> String {
+    let mark = shared_marks(root);
+    if let Some((of, contents)) = &desk.cache.lock().contents
+        && *of == mark
+    {
+        return contents.clone();
+    }
+    let read = shared_contents(root);
+    desk.cache.lock().contents = Some((mark, read.clone()));
+    read
+}
+
 /// The styles of the product, read again only when a file of them changed.
 pub(super) fn shared(desk: &Desk, root: &Path) -> IdeResult<(String, Arc<Shared>)> {
     let mark = shared_marks(root);
@@ -132,11 +147,11 @@ pub(super) async fn read(source: &Source, paths: &FactoryPaths, known: Option<&s
             (s.revision, next.cloned().collect::<Vec<_>>(), tokens.collect::<Vec<_>>())
         })
         .await?;
-    let root = paths.root.clone();
+    let (root, at) = (paths.root.clone(), desk.clone());
     let (shared, styles, lines) = blocking(move || {
         let styles = pages.into_iter().map(|page| (css_mark(&root, &page), page.id));
         let styles = styles.map(|(mark, id)| (id, mark)).collect::<std::collections::BTreeMap<_, _>>();
-        Ok((shared_marks(&root), styles, lines(&root, &tokens)))
+        Ok((contents(&at, &root), styles, lines(&root, &tokens)))
     })
     .await?;
     let key = (revision, digest(format!("{}{shared}{styles:?}{lines:?}", source.mark())));
