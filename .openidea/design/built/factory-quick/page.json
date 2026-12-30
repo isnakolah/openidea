@@ -1,0 +1,194 @@
+{
+  "title": "Quick",
+  "group": "factory",
+  "place": 380,
+  "frames": [
+    {
+      "id": "quick-new",
+      "title": "Quick new",
+      "x": 0,
+      "y": 0,
+      "width": 380,
+      "height": 138,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-new-checks",
+      "title": "Quick new checks",
+      "x": 460,
+      "y": 0,
+      "width": 380,
+      "height": 340,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-board",
+      "title": "Quick board",
+      "x": 920,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-ready",
+      "title": "Quick ready",
+      "x": 2400,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-build-fails",
+      "title": "Quick build fails",
+      "x": 3880,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-suite-fails",
+      "title": "Quick suite fails",
+      "x": 5360,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-limit",
+      "title": "Quick limit",
+      "x": 6840,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-keeping",
+      "title": "Quick keeping",
+      "x": 8320,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-tested",
+      "title": "Quick tested",
+      "x": 9800,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-kept",
+      "title": "Quick kept",
+      "x": 11280,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-dropped",
+      "title": "Quick dropped",
+      "x": 12760,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result",
+      "title": "Quick result",
+      "x": 14240,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result-changes",
+      "title": "Quick result changes",
+      "x": 15720,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result-keeping",
+      "title": "Quick result keeping",
+      "x": 17200,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result-suite-fails",
+      "title": "Quick result suite fails",
+      "x": 18680,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result-limit",
+      "title": "Quick result limit",
+      "x": 20160,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quick-result-narrow",
+      "title": "Quick result narrow",
+      "x": 21640,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

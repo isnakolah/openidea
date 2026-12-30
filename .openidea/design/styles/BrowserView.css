@@ -90,6 +90,14 @@
   padding: 0 6px;
   white-space: nowrap;
 }
+.BrowserView__suite {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.BrowserView__suite > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .BrowserView__live::before, .BrowserView__now::before {
   display: block;
   width: 6px;

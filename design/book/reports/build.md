@@ -323,3 +323,18 @@ Two full captures of the product with the plain project's fixes: 544 screens, 57
   run's copy are the same, byte for byte.
 - 26 drawings are "not alike", 0.6% to 2.4%. The two new ones are the choice without a factory: pictures drawn smaller.
 - The tip of a card is not captured: a tooltip came out 21.5% different.
+
+## Built with the quick task and the workflow
+
+Full capture of the product at 210ace0ecc: 572 screens, 600 states, none failed.
+
+- New: the quick task on the board and beside its result (`factory-quick`, 17 screens), and the workflow in the setup, on the
+  Team page and in the limits (`factory-workflow`, 11).
+- 60 drawings changed: the Workflow part on the Team page, the limit of a quick task, the head of the setup and the task pages.
+- **A fault in 8 drawings: the limits table has no Limit column, and so no fields in Edit.** The product shows it. The table hides
+  two columns by their position when it is narrow, the capture leaves hidden cells out, and Limit then stands in a hidden position.
+  They are `factory-factory`: `factory-limits`, `factory-limits-edit`, `factory-limits-narrow`, `factory-full`, `factory-full-narrow`;
+  `factory-manage`: `usage`; `factory-workflow`: `workflow-limit`, `workflow-limit-edit`. The drawing of `factory-limits-edit` before
+  this capture had it too. The other drawings with tables of this kind, 61 in all, have no cell hidden wrongly.
+- 27 drawings are "not alike", 0.6% to 2.4%. The new one is `workflow-limit-edit`, for the fault above.
+- A repeat of the whole book with `--check` right after it: no file differs. 477 screens are left out, 456 of them for later.

@@ -122,7 +122,7 @@
   line-height: 18px;
   text-wrap: pretty;
 }
-.dock__dock h5:focus-visible, .dock__dock h5[data-shown~="focus-visible"], .dock__about > button:focus-visible, .dock__about > button[data-shown~="focus-visible"], .dock__off:focus-visible, .dock__off[data-shown~="focus-visible"], .dock__shut:focus-visible, .dock__shut[data-shown~="focus-visible"] {
+.dock__dock h5:focus-visible, .dock__dock h5[data-shown~="focus-visible"], .dock__where:focus-visible, .dock__where[data-shown~="focus-visible"], .dock__code:focus-visible, .dock__code[data-shown~="focus-visible"], .dock__about > button:focus-visible, .dock__about > button[data-shown~="focus-visible"], .dock__off:focus-visible, .dock__off[data-shown~="focus-visible"], .dock__shut:focus-visible, .dock__shut[data-shown~="focus-visible"] {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
   border-radius: var(--radius-small);
@@ -132,6 +132,33 @@
   color: var(--fg-secondary);
   line-height: 17px;
   text-wrap: pretty;
+}
+.dock__where {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+.dock__where:hover, .dock__where[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.dock__code {
+  margin-top: 4px;
+  padding: 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  white-space: pre;
+}
+.dock__see {
+  display: flex;
+  margin-top: 6px;
 }
 .dock__open .dock__changed {
   color: var(--warning);

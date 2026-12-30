@@ -314,13 +314,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.page__value.page__kept {
+  flex: none;
+  max-width: 100%;
+}
+.page__rest.page__gives {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .page__whole {
   height: auto;
   min-height: 26px;
   box-sizing: border-box;
   padding-block: 4px;
 }
-.page__whole .page__value, .page__whole .page__meta > span {
+.page__whole .page__value, .page__whole .page__rest.page__gives, .page__whole .page__meta > span {
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -417,6 +427,11 @@
 .page__strip .page__off, .page__strip > div > .page__off:not(:disabled):hover, .page__strip > div > .page__off:not(:disabled)[data-shown~="hover"] {
   background: none;
   color: var(--fg-faint);
+}
+.page__workflow {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 24px));
+  padding: 12px;
 }
 .page__ask, .page__undo {
   margin: 0;

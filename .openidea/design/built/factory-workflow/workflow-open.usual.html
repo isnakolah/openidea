@@ -1,0 +1,152 @@
+<div class="Popup__popup Popup__surface page__workflow" style="position: fixed; left: 355px; top: 215px; max-width: 1388px;width:460px;overflow:hidden;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:460px;height:286px" aria-label="Workflow" data-popup="" data-positioned="true" role="dialog">
+  <div>
+    <div class="WorkflowSteps__head">
+      <div class="ChoiceGroup__segmented WorkflowSteps__way" aria-label="Workflow" role="radiogroup">
+        <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" data-shown="focus focus-visible" role="radio" tabindex="0" type="button">
+          <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Quick</span></span>
+        </button>
+        <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+          <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">With Checks</span></span>
+        </button>
+      </div>
+      <span class="WorkflowSteps__agents" role="status">1 agent for a task</span>
+    </div>
+    <ul class="WorkflowSteps__steps" aria-label="Workflow">
+      <li data-step="ask">
+        <span class="WorkflowSteps__noBox"></span>
+        <span class="WorkflowSteps__words">
+          <span class="WorkflowSteps__who" aria-hidden="true">
+            <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+              <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+            </span>
+          </span>
+          <b>You ask</b>
+          <span class="WorkflowSteps__note">On the board</span>
+        </span>
+      </li>
+      <li class="WorkflowSteps__out" data-step="checks">
+        <label class="Checkbox__row WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" aria-label="Checks first" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">
+            <span class="WorkflowSteps__words">
+              <span class="WorkflowSteps__who" aria-hidden="true">
+                <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                  <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                </span>
+              </span>
+              <b>Checks first</b>
+              <span class="WorkflowSteps__note">The Lead writes what must be true</span>
+            </span>
+          </span>
+        </label>
+      </li>
+      <li data-step="build">
+        <label class="Checkbox__row Checkbox__disabled WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" aria-label="Build" checked="" disabled="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">
+            <span class="WorkflowSteps__words">
+              <span class="WorkflowSteps__who" aria-hidden="true">
+                <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
+                  <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                </span>
+              </span>
+              <b>Build</b>
+              <span class="WorkflowSteps__note">A Builder, in a folder and branch of its own</span>
+            </span>
+          </span>
+        </label>
+      </li>
+      <li class="WorkflowSteps__out" data-step="commits">
+        <label class="Checkbox__row WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" aria-label="Clean commits" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">
+            <span class="WorkflowSteps__words">
+              <span class="WorkflowSteps__who" aria-hidden="true">
+                <span class="RoleFace__face RoleFace__committer" style="width: 18px; height: 18px;" aria-label="Committer" data-role="committer" role="img">
+                  <svg class="icons__icon icons__mono" data-icon="role-committer" aria-hidden="true" height="13" width="13"></svg>
+                </span>
+              </span>
+              <b>Clean commits</b>
+              <span class="WorkflowSteps__note">A Committer</span>
+            </span>
+          </span>
+        </label>
+      </li>
+      <li class="WorkflowSteps__out" data-step="test">
+        <label class="Checkbox__row WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" aria-label="Test" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">
+            <span class="WorkflowSteps__words">
+              <span class="WorkflowSteps__who" aria-hidden="true">
+                <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
+                  <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                </span>
+              </span>
+              <b>Test</b>
+              <span class="WorkflowSteps__note">A Tester, in another copy</span>
+            </span>
+          </span>
+        </label>
+      </li>
+      <li data-step="look">
+        <label class="Checkbox__row Checkbox__disabled WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" aria-label="You look" checked="" disabled="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">
+            <span class="WorkflowSteps__words">
+              <span class="WorkflowSteps__who" aria-hidden="true">
+                <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                  <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                </span>
+              </span>
+              <b>You look</b>
+              <span class="WorkflowSteps__note">It runs in front of you</span>
+            </span>
+          </span>
+        </label>
+      </li>
+      <li data-step="suite">
+        <label class="Checkbox__row Checkbox__disabled WorkflowSteps__tick">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" aria-label="Whole suite" checked="" disabled="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label"><span class="WorkflowSteps__words"><span class="WorkflowSteps__who" aria-hidden="true"><svg class="icons__icon" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg></span><b>Whole suite</b><span class="WorkflowSteps__note"><code>dotnet test</code>, once, with it in main</span></span></span>
+        </label>
+      </li>
+      <li data-step="lands">
+        <span class="WorkflowSteps__noBox"></span>
+        <span class="WorkflowSteps__words">
+          <span class="WorkflowSteps__who" aria-hidden="true">
+            <svg class="icons__icon icons__mono" data-icon="git-merge" aria-hidden="true" height="16" width="16"></svg>
+          </span>
+          <b>Lands</b>
+        </span>
+        <button class="Select__trigger Select__chip Chip__surface WorkflowSteps__lands" aria-expanded="false" aria-haspopup="listbox" aria-label="Where it lands" type="button">
+          <span class="Select__value">In main</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+      </li>
+    </ul>
+  </div>
+</div>

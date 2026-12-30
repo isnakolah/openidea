@@ -121,6 +121,11 @@ button.card__chip:hover:enabled, button.card__chip[data-shown~="hover"]:enabled 
   height: 20px;
   margin: -2px -4px -2px 0;
 }
+.card__see.card__see {
+  width: 22px;
+  height: 20px;
+  margin: -2px 0;
+}
 .card__follow.card__follow {
   display: none;
   width: 22px;
@@ -297,6 +302,19 @@ button.card__chip:hover:enabled, button.card__chip[data-shown~="hover"]:enabled 
 .card__age {
   flex: none;
   color: var(--fg-muted);
+}
+.card__quick {
+  flex: none;
+  color: var(--fg-strong);
+}
+.card__numbers {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: 0 var(--space-1);
+  min-width: min-content;
+  height: 15px;
+  overflow: hidden;
+  line-height: 15px;
 }
 .card__age.card__paused {
   display: flex;
