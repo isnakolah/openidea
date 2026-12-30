@@ -100,7 +100,22 @@ test("the design at the top left has its name on the screen at every zoom from 5
     const { first } = await seen(page);
     expect(first).not.toBeNull();
     const names = nameOf(sheet(page), await designOf(page, first!));
-    await expect(names.filter({ visible: true }).first(), `the name over ${first}`).toBeInViewport();
+    // Over its lines it may have left; then it stands at the edge.
+    const area = await boxOf(sheet(page));
+    await expect
+      .poll(
+        () =>
+          names.evaluateAll(
+            (all, { y, height }) =>
+              all.some((el) => {
+                const r = el.getBoundingClientRect();
+                return r.top >= y && r.bottom <= y + height;
+              }),
+            area,
+          ),
+        { message: `the name over ${first}` },
+      )
+      .toBe(true);
   };
   for (const keys of [["Home"], ["Home", "PageDown"], ["Home", "PageDown", "PageDown", "PageDown"], ["End"]]) {
     /* oxlint-disable no-await-in-loop -- one place after the other, each from the width down to 5 % */

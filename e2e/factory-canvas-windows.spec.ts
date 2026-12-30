@@ -116,12 +116,11 @@ test("the option the Lead recommends is chosen in the chat", async ({ page }) =>
 test("a design that is not approved stands back in the box", async ({ page }) => {
   const done = await open(page, "CanvasAtApprovalUsual");
   const window = approval(page).locator('[data-design-canvas="approval"]');
-  const [tip, pay] = [`[data-drawing="${TIP}"]`, '[data-drawing="pay-place/checkout-b/usual"]'].map((at) =>
-    window.locator(at),
-  );
-  await expect(tip!).toHaveCSS("opacity", "1");
+  const pay = window.locator('[data-drawing="pay-place/checkout-b/usual"]');
+  await expect(pay).toHaveCSS("opacity", "1");
   await approval(page).getByRole("checkbox", { name: "Tip at checkout" }).press("Space");
-  await expect(tip!).toHaveCSS("opacity", "0.25");
-  await expect(pay!).toHaveCSS("opacity", "1");
+  await expect(pay).toHaveCSS("opacity", "1");
+  await approval(page).getByRole("checkbox", { name: "Where Pay goes" }).press("Space");
+  await expect(pay).toHaveCSS("opacity", "0.25");
   done();
 });

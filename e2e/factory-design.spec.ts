@@ -182,7 +182,8 @@ test("an option is chosen in a project without a factory", async ({ page }) => {
   await row(page, /^Staff view/).click();
   await expect(frame(sheet(page), "staff-view/by-time/usual")).toHaveAttribute("aria-pressed", "true");
   await steps(page).getByRole("button", { name: "Choose A", exact: true }).press("Enter");
-  await expect(row(page, /^Staff view, A is chosen/)).toBeVisible();
+  // It was on a task before, which goes on with the option.
+  await expect(row(page, /^Staff view, Approved: #52/)).toBeVisible();
   await expect(sheet(page).getByText("By time · Chosen", { exact: true })).toBeVisible();
   await expect(sheet(page).getByText("By table · Not chosen", { exact: true })).toBeVisible();
   await expect(page.getByText("The design book was not changed")).toHaveCount(0);
