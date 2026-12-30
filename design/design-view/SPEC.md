@@ -4,7 +4,7 @@ Build spec. The drawings are in `.openidea/design/next/design-view-*`; each head
 They were checked as files and never seen rendered: where a drawing and the product's own part differ in
 spacing or colour, the product's part wins. **[D]** marks a rule the drawings do not show, settled here.
 
-**Replaced by `SPEC-CANVAS.md`**: 3.1 on the shelf and in a feature, 3.4 and 3.5. The pages `design-view-shelf` and `design-view-feature` are out of the book, `design-view-big` stays until the owner says which he means (`SPEC-CANVAS.md`, 9);
+**Replaced by `SPEC-CANVAS.md`**: 3.1 on the shelf and in a feature, 3.4 and 3.5. The pages `design-view-shelf`, `design-view-feature` and `design-view-big` are out of the book (the owner's word of 30 Dec: `SPEC-CANVAS.md`, Decisions);
 what of them is built is on Built, `factory-design/shelf` and `factory-design/feature`. The list (3.3) and the story line's texts stay as described here.
 
 ## 1. The model
