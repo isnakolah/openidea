@@ -20284,6 +20284,7 @@
   "{unusedTokens} of it is {unusedCount} MCP servers this session hasn't used.": "其中 {unusedTokens} 来自本会话未使用的 {unusedCount} 个 MCP 服务器。",
   "{upMs} {host} came back": "{upMs} {host} 恢复",
   "{updates} updates": "{updates} 项更新",
+  "{text}.": "{text}。",
   "{updates}. They are installed the next time OpenIDEA starts.": "{updates}。它们会在 OpenIDEA 下次启动时安装。",
   "{up} running, {down} not running": "{up} 正在运行，{down} 未运行",
   "{url} failed: {reason}.": "{url} 失败：{reason}。",

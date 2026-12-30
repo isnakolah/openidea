@@ -532,7 +532,7 @@ function Lately({ factory }: { factory: FactorySnapshot }) {
 /** "Save  ⌘↵". */
 const withKey = (name: string, binding: string) => [name, formatBinding(binding)].join("  ");
 
-const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : `${text}.`);
+const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : translate`${text}.`);
 
 /** Why a part was not saved: what the page has words for, else what the factory said. */
 function whyNot({ why, data }: NonNullable<Sent["refused"]>): string {

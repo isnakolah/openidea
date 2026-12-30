@@ -17,6 +17,7 @@
   "\"{url}\" is not a web address": "\"{url}\" is not a web address",
   "# Files to copy into new worktrees, one Git ignore pattern per line.": "# Files to copy into new worktrees, one Git ignore pattern per line.",
   "# OpenIDEA project settings and run configurations": "# OpenIDEA project settings and run configurations",
+  "{text}.": "{text}.",
   "{task}, round {round}": "{task}, round {round}",
   "{task} is held: it could not go on safely.": "{task} is held: it could not go on safely.",
   "{task}: about {cost}": "{task}: about {cost}",

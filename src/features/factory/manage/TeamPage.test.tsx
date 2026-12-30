@@ -762,6 +762,15 @@ describe("the branch it works from", () => {
     try {
       await show();
       expect(screen.getByText("工作分支").closest("div")).toHaveTextContent("main工作从这里开始，也合并到这里");
+      const takes = client.act.getMockImplementation()!;
+      client.act.mockImplementation(async (action: FactoryAction) => {
+        if (action.type === "setBranch") throw new Error("The branch nowhere does not exist");
+        return takes(action);
+      });
+      await press("编辑");
+      fireEvent.change(screen.getByRole("combobox", { name: "工作分支" }), { target: { value: "nowhere" } });
+      await press("保存");
+      expect(screen.getByRole("alert")).toHaveTextContent("分支 nowhere 不存在。 你的更改仍在这里。");
     } finally {
       await setLocale("en");
     }
