@@ -1,6 +1,6 @@
 /**
  * Before a factory was started, and after it was turned off, the design book stands beside Work by itself, until the
- * person closes it in this project. With a factory it is a view of the Work tab.
+ * person closes it in this project. With a factory it is a page of the Work tab.
  */
 import { logWarning } from "@/platform/errorLog";
 import { projectIdentity, useProject } from "@/platform/project";

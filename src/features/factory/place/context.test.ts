@@ -108,11 +108,11 @@ describe("the page the person looks at", () => {
     expect(pageOf(changes, factory)).toMatchObject({ label: "Changes of #52", task: 52 });
     const keyed = { ...factory, cards: [card(52, { ticket: "ORD-733" })] };
     expect(pageOf(changes, keyed)).toMatchObject({ label: "Changes of ORD-733", task: 52 });
-    const words = { "task:52:changes": "Changes, Shop.cs", "work:design": "Design, Photo menu" };
+    const words = { "task:52:changes": "Changes, Shop.cs", "work:standup": "Standup, yesterday" };
     expect(pageOf(changes, factory, [], "", { words })).toMatchObject({ label: "Changes, Shop.cs", task: 52 });
     const work = { kind: "factory.board", key: "b" };
     expect(pageOf(work, factory, [], "", { view: "standup" })).toMatchObject({ label: "Standup", task: null });
-    expect(pageOf(work, factory, [], "", { view: "design", words })).toMatchObject({ label: "Design, Photo menu" });
+    expect(pageOf(work, factory, [], "", { view: "standup", words })).toMatchObject({ label: "Standup, yesterday" });
   });
 
   it("is the section of the Factory view, and only Health goes with the message as such", () => {

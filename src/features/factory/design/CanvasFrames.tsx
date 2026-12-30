@@ -6,12 +6,14 @@ import type { DesignBook, DesignEntry, DesignFrame, Proof } from "@/platform/ipc
 import { Button, EmptyState, Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
 import { worded } from "../shared/hostWords";
 import { mediaSource, useProof } from "../task/proof";
+import { useFactory } from "../store";
 import type { FrameMark } from "./canvasApi";
 import { useKeptPicture, type WantedPicture } from "./keptPictures";
 import { atSpot, isHeldByOther, sizeOf } from "./model";
 import { DocumentPicture, EntryPicture, fileOf, FramePicture, openBookFile } from "./Picture";
 import type { PlacedFrame } from "./place";
 import { standingIn } from "./standing";
+import { builtFacts } from "./asBuilt";
 import styles from "./Canvas.module.css";
 
 /** Narrower than this on screen a frame has no room for a mark, a pin or a letter. */
@@ -224,6 +226,8 @@ interface FrameHitsProps {
   marks: ReadonlyMap<string, ReadonlyMap<string, FrameMark>>;
   /** Without captions: the names stand beside the sheet. */
   bare: boolean;
+  /** The frame with other words under it. */
+  uncaptioned: string | null;
   onOpen: (key: string) => void;
   onGo: (key: string) => void;
 }
@@ -244,13 +248,18 @@ function FrameHit({
   faded,
   marks,
   bare,
+  uncaptioned,
   onOpen,
   onGo,
 }: Omit<FrameHitsProps, "frames"> & { placed: PlacedFrame }) {
   const tx = useTx();
   const { key } = placed;
   const facts = factsOf(book, placed, tx);
-  const { title, caption, standing, problem, digest, held } = facts;
+  const { title, problem, digest, held } = facts;
+  // The task can go on while the book stays the same.
+  const built = useFactory((s) => builtFacts(book, placed, s.factory)?.text ?? null);
+  const caption = built ?? facts.caption;
+  const standing = built ?? facts.standing;
   const [left, top] = [placed.x * zoom, placed.y * zoom];
   const [width, height] = [placed.width * zoom, placed.height * zoom];
   const on = selection.includes(key);
@@ -314,7 +323,7 @@ function FrameHit({
           ))}
         </span>
       )}
-      {!bare && width >= NAME_ROOM && (caption || held) && (
+      {!bare && uncaptioned !== key && width >= NAME_ROOM && (caption || held) && (
         <p
           className={styles.caption}
           style={{ left, top: top + height + 3, maxWidth: width }}

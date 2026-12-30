@@ -55,6 +55,12 @@ export const focusOn = (id: string | null) => void (focused = id);
 /** The canvas with the keyboard. */
 export const focusedCanvas = (): CanvasHandle | undefined => (focused === null ? undefined : canvases.get(focused));
 
+/** The keyboard is on a sheet or on a frame, not in something that lies over them. */
+export const isOnSheet = () => {
+  const on = document.activeElement;
+  return !!on?.closest("[data-design-canvas]") && !on.closest("[data-canvas-ui], input, textarea");
+};
+
 type Marks = ReadonlyMap<string, FrameMark>;
 
 export interface CanvasUi {

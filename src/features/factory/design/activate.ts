@@ -11,7 +11,7 @@ import { useFactory } from "../store";
 import { bookClosed, keepBesideWork } from "./besideWork";
 import { chosenNow, openStep, type DesignStep } from "./canvasApi";
 import { startCanvasFollow } from "./canvasFollow";
-import { focusedCanvas, useCanvas, type CanvasControls } from "./canvasStore";
+import { focusedCanvas, isOnSheet, useCanvas, type CanvasControls } from "./canvasStore";
 import { featureOf, featuresOn, type Feature, type Wanted } from "./features";
 import { startFrameSteps } from "./frameSteps";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
@@ -231,12 +231,6 @@ async function askEntry(frame: DesignFrame) {
 }
 
 const ON_CANVAS = "factoryDesignCanvas || factoryDesignWindow";
-
-/** The keyboard is on the sheet or on a frame, not in something that lies over them. */
-const isOnSheet = () => {
-  const on = document.activeElement;
-  return !!on?.closest("[data-design-canvas]") && !on.closest("[data-canvas-ui], input, textarea");
-};
 
 const canvas = (run: (c: CanvasControls) => void) => () => {
   const on = focusedCanvas();

@@ -35,7 +35,6 @@ import { placementOf } from "./placement";
 import { BookList, CanvasList, NarrowButton } from "./SideList";
 import { pressStep, severalStep } from "./standing";
 import { loadBook, openComment, useDesign, wantBook, type DesignView } from "./state";
-import { Comparison } from "./Versions";
 import styles from "./Design.module.css";
 
 const VIEWS: readonly { value: DesignView; label: string }[] = [
@@ -132,7 +131,7 @@ function Bar({
           aria-label="View"
           value={view}
           options={VIEWS}
-          onChange={(view) => useDesign.setState({ view, compare: null })}
+          onChange={(view) => useDesign.setState({ view })}
         />
         {view === "canvas" && captures && <CaptureTools book={book} />}
         <span className={styles.grow} />
@@ -241,7 +240,6 @@ function CanvasFacts({ book }: { book: DesignBook }) {
 function Body({ book, query }: { book: DesignBook; query: string }) {
   const tx = useTx();
   const view = useDesign((s) => s.view);
-  const compare = useDesign((s) => s.compare);
   const reader = useFactory(
     (s) => s.factory?.members.find((m) => m.role === "designer" && m.state === "working")?.label ?? null,
   );
@@ -270,7 +268,6 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
             <Making book={book} />
           </div>
         )}
-        {compare && view === "book" && <Comparison key={`${compare.of}:${compare.id}`} book={book} compare={compare} />}
       </div>
     </MotionGroup>
   );

@@ -27,6 +27,7 @@
   "factory.now": "now",
   "factory.quick.about": "about {tokens}",
   "factory.from": "From",
+  "factory.built.matches": "Matches",
   "factory.health.since": "Since",
   "factory.check.failedCount": "{count} failed",
   "factory.comma": ", ",
