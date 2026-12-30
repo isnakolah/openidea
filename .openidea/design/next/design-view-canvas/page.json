@@ -60,7 +60,7 @@
       "y": 2940,
       "width": 1400,
       "height": 828,
-      "becomes": "factory-design/design-states",
+      "becomes": "factory-design/design-built-shelf",
       "states": [
         { "id": "usual", "title": "Follow is on", "height": 860, "from": "factory-design/design-next/usual" }
       ]

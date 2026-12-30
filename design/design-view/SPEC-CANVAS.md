@@ -6,8 +6,8 @@ files and never seen rendered: where one differs from the product's own part in 
 
 The owner: "this should be the way claude shows its design, like an endless canvas with the pages well placed and all".
 
-It replaces, in `SPEC.md`: 3.1 (the head, on the shelf and in a feature), 3.4, 3.5, and the pages `design-view-shelf`, `design-view-big` and
-`design-view-feature`, which are taken out of Coming Next. The list, the story, approving, the board and the opened design stay as they are built.
+It replaces, in `SPEC.md`: 3.1 (the head, on the shelf and in a feature), 3.4, 3.5, and the pages `design-view-shelf` and
+`design-view-feature`, which are taken out of Coming Next. `design-view-big` stands beside it, open: section 9. The list, the story, approving, the board and the opened design stay as they are built.
 `design-view-answers` and `design-view-after` still show the canvas from before behind what they are about: take the words from them, the canvas from here.
 
 ## 1. What is the product's and what is new
@@ -67,6 +67,8 @@ When the book changes while he looks, the frame nearest to the middle stays wher
 | 90 px and more | name; from 200 px also the standing in words, the step and the state names |
 | a frame under 36 px | no mark, no pin, no letter |
 
+- **Names, the cost of "On the canvas"** in `design-view-big` ("names only under the pointer and in the list"): here the bands' names keep their size at every zoom, and a page's name stands over it as soon as its line has 90 px.
+  Not met far out for the pages: `whole / usual` shows names of bands only, and in `find / usual` the 48 designs of "New look for guests" have no names. There it costs what option A costs, until he zooms in.
 - **Long names** (`near / long-names`) are cut at their line's width; the tooltip has the whole name and the standing.
 
 ### The chosen frame: `near / selected`, `near / options`
@@ -174,3 +176,10 @@ In the owner's picture the list says "Screens 0" over hundreds of screens. `Book
 5. The whole way without a pointer: find, fly, choose, approve, open, back to the same place with the focus.
 6. With Follow off, an agent that draws moves nothing. With it on, no call and no token more than without.
 7. Data from before: the remembered zoom per page is left alone; the canvas starts at the first band.
+
+## 9. Open, for the owner
+
+1. **"A feature of 48 designs"** (`design-view-big`): on 30 Dec he chose B, "As a wall of cards", before he asked for this canvas. The canvas replaces the wall only on his word. Until then neither is dropped, and a feature of many designs is not built from this spec.
+2. May the switch "Built / Coming Next" go, with what is coming placed first? Drawn gone.
+3. May Screens in the Book open this canvas, so that its grid of cards goes? Written in section 7, not drawn.
+4. Is a built screen shown a second time above its proposal, or does a proposal stand only under the original?
