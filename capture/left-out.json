@@ -1,4 +1,5 @@
 {
+  "scene:CanvasLarge": "Only for the performance cases: a book of 1,500 states.",
   "scene:ChangesOtherFiles": "It never stands still: the diff of the whole file makes itself longer without end.",
   "scene:ChangesReadme": "It never stands still: the diff of the whole file makes itself longer without end.",
   "scene:LightBoard": "The same screen as Main, in Islands Light.",
@@ -255,10 +256,8 @@
   "file:src/features/factory/board/Standup.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/board/Team.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/board/TurnedOff.tsx": "later: a scene may show it; which one is not confirmed.",
-  "file:src/features/factory/design/BookView.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/design/BuiltBy.tsx": "later: a scene may show it; which one is not confirmed.",
-  "file:src/features/factory/design/CanvasView.tsx": "later: a scene may show it; which one is not confirmed.",
-  "file:src/features/factory/design/PageTree.tsx": "later: a scene may show it; which one is not confirmed.",
+  "file:src/features/factory/design/EntryDetail.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/manage/EditDialog.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/manage/LimitsPopup.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/manage/Memory.tsx": "later: a scene may show it; which one is not confirmed.",

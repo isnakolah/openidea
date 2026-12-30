@@ -841,6 +841,8 @@ jvm_class_kinds                              always             project_host bin
 jvm_file_presentations                       always             project_host bindings async
 keep_awake_set_lid                           outside_restricted desktop      bindings async
 keep_awake_status                            always             desktop      bindings async
+kept_picture_make                            always             desktop      bindings async
+kept_pictures_read                           always             desktop      bindings async
 languages                                    always             desktop      bindings sync
 light_edit_open                              always             desktop      bindings async
 light_edit_open_untitled                     always             desktop      bindings async

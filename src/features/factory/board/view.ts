@@ -44,7 +44,7 @@ const FRESH: BoardView = {
 type Kept = Pick<BoardView, "view" | "section" | "doneOpen">;
 
 const keyOf = (project: string) => `openidea.factory.board.${project}`;
-const VIEWS: readonly string[] = ["board", "standup", "design", "browser", "health", "azure"] satisfies WorkView[];
+const VIEWS: readonly string[] = ["board", "standup", "browser", "health", "azure"] satisfies WorkView[];
 
 function readKept(project: string): Kept {
   const kept: Kept = { view: FRESH.view, section: FRESH.section, doneOpen: FRESH.doneOpen };

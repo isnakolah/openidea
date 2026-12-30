@@ -18,47 +18,13 @@
   flex: none;
 }
 .book h3,
+.detail h3,
 .history h3 {
   margin: 0 0 6px;
   color: var(--fg-secondary);
   font-size: 11px;
   font-weight: 600;
   line-height: 15px;
-}
-.foundations {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-4);
-}
-.colour,
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  font-size: 11px;
-  line-height: 15px;
-  text-align: left;
-  white-space: nowrap;
-}
-.colour:hover,
-.fact:hover {
-  color: var(--fg);
-}
-.fact {
-  gap: 1px;
-  margin-left: 6px;
-}
-.fact b {
-  color: var(--fg);
-  font-weight: 600;
 }
 .grid {
   display: grid;
@@ -172,6 +138,29 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
+}
+.found {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border-content);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.found:hover {
+  background: var(--bg-hover);
+}
+.found > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.found > .tokenValue {
+  flex: 1;
 }
 .specimen,
 .tokenName,
@@ -294,32 +283,6 @@
   color: var(--link);
   text-decoration: underline;
 }
-.versions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.versions button {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-}
-.versions button > span {
-  overflow: hidden;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-.versions button:hover > span {
-  box-shadow: 0 0 0 2px var(--accent);
-}
 .buttons {
   display: flex;
   gap: var(--space-1-5);
@@ -342,6 +305,14 @@
   font-size: 11px;
 }
 
+/* On the canvas, which places the card and gives it its frame. */
+.beside {
+  width: 320px;
+  max-width: 100%;
+  padding: var(--space-3);
+  border-left: 0;
+}
+
 /* No room beside the entries: the detail lies over them. */
 @container (max-width: 760px) {
   .detail {
@@ -350,6 +321,10 @@
     z-index: 1;
     max-width: 100%;
     box-shadow: var(--shadow-popup);
+  }
+  .beside {
+    position: static;
+    box-shadow: none;
   }
 }
 

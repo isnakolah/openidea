@@ -103,7 +103,6 @@ const sectionName = (section: SectionId, tx: typeof txNow): string => {
 /** The board is about nothing in particular, and the Factory view is about the section it shows. */
 const WORK: Partial<Record<WorkView, string>> = {
   standup: "Standup",
-  design: "Design",
   browser: "Browser",
   azure: "Azure",
 };

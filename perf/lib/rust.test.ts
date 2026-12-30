@@ -35,13 +35,13 @@ afterEach(() => {
 });
 
 describe("Rust workload contract", () => {
-  it("owns 70 unique IDs and exactly thirty-six observe-only metrics", () => {
+  it("owns 71 unique IDs and exactly thirty-six observe-only metrics", () => {
     const ids = Object.values(RUST_BENCHMARKS).flat();
-    expect(ids).toHaveLength(70);
-    expect(new Set(ids).size).toBe(70);
+    expect(ids).toHaveLength(71);
+    expect(new Set(ids).size).toBe(71);
     const budgets = JSON.parse(readFileSync(resolve(import.meta.dirname, "../budgets.json"), "utf8")).rust;
     const selected = rustBudgets(selectRustPackages(), budgets);
-    expect(Object.keys(selected)).toHaveLength(34);
+    expect(Object.keys(selected)).toHaveLength(35);
     expect(ids.filter((id) => !(id in budgets))).toEqual([
       "lsp/did_change_incremental_1mb",
       "syntax_2mb/outline_uncached",
@@ -125,7 +125,7 @@ describe("Rust workload contract", () => {
   it("accepts a complete full workload and converts nanoseconds to microseconds", () => {
     const root = fixture();
     complete(root, selectRustPackages());
-    expect(Object.keys(collectRustMetrics(root, selectRustPackages()))).toHaveLength(70);
+    expect(Object.keys(collectRustMetrics(root, selectRustPackages()))).toHaveLength(71);
     expect(collectRustMetrics(root, ["ide-text"])["text/open_1mb"]).toBe(1);
   });
 

@@ -449,10 +449,27 @@ ipc! {
 }
 ipc! { struct DesignDifference { kind: DifferenceKind, at: String, was: Option<String>, now: Option<String> } }
 ipc! {
+    /// What a member does where it is on the canvas.
+    #[derive(Default)]
+    enum DesignDoing {
+        /// It reads there, or says something about it.
+        Reads,
+        #[default]
+        Draws,
+    }
+}
+ipc! {
+    /// Where a member is now. In a frame, `x` and `y` are parts of its size.
     struct DesignPresence {
         member: String,
         page: String,
+        /// `page/frame`
         frame: Option<String>,
+        /// Id of a state of the frame, when one was named.
+        #[serde(default)]
+        state: Option<String>,
+        #[serde(default)]
+        doing: DesignDoing,
         #[specta(type = Num)]
         x: f64,
         #[specta(type = Num)]

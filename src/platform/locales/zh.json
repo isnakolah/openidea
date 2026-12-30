@@ -27,6 +27,7 @@
   "factory.now": "现在",
   "factory.quick.about": "约 {tokens}",
   "factory.from": "来自",
+  "factory.built.matches": "一致",
   "factory.health.since": "更改后",
   "factory.check.failedCount": "{count} 个失败",
   "factory.comma": "，",

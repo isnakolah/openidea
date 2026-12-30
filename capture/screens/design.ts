@@ -1,4 +1,4 @@
-/** The Design page: all of Coming Next, a feature, its approval, and the foundations in the Book. */
+/** The Design page: the canvas, a feature of it, its approval, and the foundations in the Book. */
 import type { Page } from "@playwright/test";
 import { openScene } from "./registered.ts";
 import { expect, FLOATING, USUAL, WINDOW, type Screen } from "./screen.ts";
@@ -15,30 +15,37 @@ const page = (id: string, title: string, open: Screen["open"], more: Partial<Scr
   ...more,
 });
 
-const row = (at: Page, name: RegExp) =>
-  at.getByRole("tree", { name: "Designs" }).getByRole("treeitem", { name }).first();
-const head = (at: Page) => at.locator("header").filter({ has: at.getByRole("heading", { level: 2 }) });
+const list = (at: Page) => at.getByRole("tree", { name: "Designs" });
+const row = (at: Page, name: RegExp) => list(at).getByRole("treeitem", { name }).first();
+const canvas = (at: Page) => at.getByRole("region", { name: "Design canvas, the whole book", exact: true });
+/** The band of a feature; what is built for the same people has the same name, further down. */
+const guests = (at: Page) => canvas(at).getByRole("region", { name: "For guests", exact: true }).first();
+/** The step beside a design's name. */
+const stepOf = (at: Page, design: string, name: string) =>
+  canvas(at).locator(`[data-name="${design}"]`).getByRole("button", { name, exact: true });
 const approval = (at: Page) => at.getByRole("dialog", { name: "Approve", exact: true });
 
-async function openShelf(at: Page) {
+async function openTop(at: Page) {
   await openScene(at, "DesignNext");
-  await head(at).getByRole("button", { name: "Coming Next", exact: true }).press("Enter");
-  await expect(at.getByRole("region", { name: "Design canvas, everything in Coming Next" })).toBeVisible();
+  await canvas(at).focus();
+  await at.keyboard.press("Shift+1");
+  await at.keyboard.press("Home");
+  await expect(guests(at)).toBeVisible();
 }
 
 async function openFeature(at: Page) {
   await openScene(at, "DesignNext");
   await row(at, /^For guests/).click();
-  await expect(at.getByRole("region", { name: "Design canvas, For guests", exact: true })).toBeVisible();
+  await expect(guests(at)).toBeVisible();
 }
 
 const STORY = "As a guest, I want to tip while I pay, so that nobody has to ask.";
 
 async function sayStory(at: Page) {
-  await at.getByRole("button", { name: "Say who wants this and why" }).press("Enter");
+  await guests(at).getByRole("button", { name: "Say who wants this and why" }).press("Enter");
   await at.getByRole("textbox", { name: "Story of For guests" }).fill(STORY);
   await at.keyboard.press("Enter");
-  await expect(at.getByText(STORY)).toBeVisible();
+  await expect(guests(at)).toContainText(STORY);
 }
 
 /** The feature with a story, two parts and 16 designs more, each drawn as Where Pay goes is. */
@@ -81,19 +88,23 @@ async function makeBig(at: Page) {
       },
     });
   }, STORY);
-  await expect(row(at, /^Voucher/)).toBeVisible();
+  // With so many designs the feature is folded in the list.
+  await expect(row(at, /^For guests, 19 designs/)).toBeVisible();
 }
 
 const openBox = async (at: Page) => {
-  await head(at).getByRole("button", { name: "Approve", exact: true }).press("Enter");
+  await guests(at).getByRole("button", { name: "Approve", exact: true }).press("Enter");
   await expect(approval(at)).toBeVisible();
 };
 async function approve(at: Page) {
   await openBox(at);
-  await approval(at).getByRole("button", { name: "Approve", exact: true }).press("Enter");
+  await approval(at).locator("button[type=submit]").press("Enter");
   await expect(approval(at)).toHaveCount(0);
   await expect(at.getByText(/ is on the board\.$/).first()).toBeVisible();
 }
+/** Over the frame of the first option, which is chosen when its design is gone to. */
+const chooseA = (at: Page) =>
+  at.getByRole("toolbar", { name: "This design" }).getByRole("button", { name: "Choose A", exact: true });
 /** News leaves after a while, not while the pointer is on it. */
 const rest = (at: Page, text: RegExp | string) => at.getByText(text).first().hover();
 
@@ -120,8 +131,7 @@ const tokens = (kind: "colour" | "type" | "spacing", left?: { read: boolean }) =
 };
 
 export const designScreens: Screen[] = [
-  page("shelf", "All of Coming Next", openShelf, {
-    covers: ["file:src/features/factory/design/Overview.tsx"],
+  page("shelf", "The top of the canvas", openTop, {
     states: [
       USUAL,
       {
@@ -193,7 +203,7 @@ export const designScreens: Screen[] = [
         async do(at) {
           await approve(at);
           await row(at, /^Where Pay goes/).click();
-          await head(at).getByRole("button", { name: "Take Back the Approval" }).press("Enter");
+          await stepOf(at, "pay-place", "Take Back the Approval").press("Enter");
           await rest(at, "The approval is taken back.");
         },
       },
@@ -202,8 +212,8 @@ export const designScreens: Screen[] = [
         title: "A choice is open",
         pointer: true,
         async do(at) {
-          await row(at, /^Staff view/).click();
-          await head(at).getByRole("button", { name: "Approve This Design" }).press("Enter");
+          await row(at, /^Staff view/).click({ button: "right" });
+          await at.getByRole("menuitem", { name: "Approve", exact: true }).press("Enter");
           await rest(at, "Choose an option first.");
         },
       },
@@ -219,7 +229,7 @@ export const designScreens: Screen[] = [
         await (await window.load("features/factory/store.ts")).refreshFactory();
       });
       await row(at, /^Staff view/).click();
-      await expect(at.getByRole("button", { name: "Choose A", exact: true })).toBeVisible();
+      await expect(chooseA(at)).toBeVisible();
     },
     {
       states: [
@@ -228,12 +238,32 @@ export const designScreens: Screen[] = [
           id: "chosen",
           title: "Option A is chosen",
           async do(at) {
-            await at.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
-            await expect(at.getByRole("region", { name: "Option A, By time" })).toContainText("Chosen");
+            await chooseA(at).press("Enter");
+            await expect(canvas(at).getByText("By time · Chosen", { exact: true })).toBeVisible();
           },
         },
       ],
     },
+  ),
+  page(
+    "frame-menu",
+    "The menu of a frame",
+    async (at) => {
+      await openScene(at, "DesignNext");
+      await canvas(at).locator('[data-frame="checkout-tip/checkout/usual"]').click({ button: "right" });
+      await expect(at.getByRole("menu")).toBeVisible();
+    },
+    { part: FLOATING, covers: ["file:src/features/factory/design/Canvas.tsx"] },
+  ),
+  page(
+    "row-menu",
+    "The menu of a design in the list",
+    async (at) => {
+      await openScene(at, "DesignNext");
+      await row(at, /^Tip at checkout/).click({ button: "right" });
+      await expect(at.getByRole("menu")).toBeVisible();
+    },
+    { part: FLOATING, covers: ["file:src/features/factory/design/PageTree.tsx"] },
   ),
   page("foundations", "Foundations in the Book", (at) => openScene(at, "DesignBookDark"), {
     states: [

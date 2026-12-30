@@ -23,6 +23,7 @@ pub mod game;
 pub mod hotkeys;
 pub mod http;
 pub mod input_method;
+pub mod kept_pictures;
 pub mod notification;
 pub mod perf;
 pub mod plugin;
@@ -219,6 +220,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop http;
         desktop input_method;
         desktop keep_awake;
+        desktop kept_pictures;
         desktop mobile;
         desktop notification;
         desktop perf;

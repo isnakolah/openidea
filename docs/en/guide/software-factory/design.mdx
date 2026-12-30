@@ -7,7 +7,7 @@ The **Design** tab holds the project's design book: its screens, colours, type, 
 part of the repository, so everyone who has the code has the designs.
 
 When the project has a book, the tab stands beside **Work** by itself before the factory is started and after it was
-turned off. With a factory it is a view of **Work**. Without one you can
+turned off. With a factory it is a page of **Work**. Without one you can
 read the book, say who wants a feature, and approve designs; changing a drawing needs a factory. If you close the tab, it stays
 closed for this project until you open it with the **Design** action, or with **Open the Design Book** on the setup page.
 
@@ -54,8 +54,9 @@ Drawings run no scripts and load nothing from the network, so an imported page t
 A frame can have several states, such as empty, long or failed. The switch on the frame changes the one you see. **All
 States** puts them side by side.
 
-- **What Changed** shows a design beside the built screen it was copied from, with a list of the differences.
-- **Earlier Drawings** shows how a state looked before. **Bring Back** makes an earlier drawing the current one.
+- **What Changed** lists beside a design what differs from the built screen it was copied from.
+- **Earlier Drawings** shows how a state looked before, in its own place. Step through with ← and →; Escape goes back to now.
+  **Bring Back** makes an earlier drawing the current one.
 
 When the built screen changed after you copied it, the frame says **The product changed since**. **Copy Again from Built**
 gives you the new one as another state.
@@ -70,9 +71,9 @@ time. Everyone else can still comment on it.
 A Designer can offer options, such as A and B. Choose one, or ask for a mix. The book records which one was chosen and by
 whom.
 
-The **Design** view of the **Work** tab shows only what needs you: the options side by side, where **Add a Note** says what to
-change; the chosen one with its notes; and later what was built beside its design. There you say that it looks right or send
-it back with a note.
+What can be done with a frame stands over it once you select it. What was built stands under its design, in the line
+**As built**: each state says whether it matches. Select one to see its differences, then choose **Looks Right** or
+**Send Back With a Note**.
 
 ## Approving a design
 

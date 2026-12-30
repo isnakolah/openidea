@@ -4,6 +4,7 @@ import { tx } from "@/platform/i18n";
 import type { FactoryModels, FactorySnapshot, Member, Message, ModelTrouble, WaitingStart } from "@/platform/ipc";
 import { isAbsolutePath } from "@/platform/paths";
 import { editorService, toolWindowService } from "@/workbench/contributions";
+import { isDrawingStep, openDrawn } from "../design/canvasFollow";
 import { startNow } from "../manage/changeLimits";
 import { choicesFor } from "../manage/team";
 import { writeToLead } from "../place/Conversation";
@@ -122,6 +123,6 @@ export function openingOf(step: WorkStep): Opening | null {
       return id ? { tip: "Open the Task", run: () => openTask(id) } : null;
     }
     default:
-      return null;
+      return isDrawingStep(step) ? { tip: "Open on the Canvas", run: () => openDrawn(step) } : null;
   }
 }

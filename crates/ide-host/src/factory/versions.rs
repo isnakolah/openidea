@@ -883,6 +883,7 @@ fn told(change: &Change<'_>, task: u32, edit: &ManualEdit) -> Message {
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     }
 }
 

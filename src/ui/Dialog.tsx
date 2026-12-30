@@ -447,6 +447,10 @@ function DialogInner({
     );
   }, [message, width, children, title, buttons]);
   const initialWidth = width ?? (message ? messageWidth : 480);
+  // Read while rendering: an `autoFocus` field takes the focus before any effect here runs.
+  const [before] = useState(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
   const onCloseRef = useRef(onClose);
   const sheetNavRef = useRef(sheetNav);
   const buttonsRef = useRef(buttons);
@@ -583,6 +587,7 @@ function DialogInner({
     };
     let previous = document.activeElement as HTMLElement | null;
     const el = ref.current;
+    if (el?.contains(previous)) previous = before;
     // Content first (an alert's checkbox is not content), then the default button; never the title bar's close button.
     // Keep a menu’s active item focused. Focusing a text field would open the keyboard over the page.
     const phone = useFormFactor.getState().formFactor === "phone" && !el?.hasAttribute("data-alert");
@@ -703,7 +708,7 @@ function DialogInner({
       layer.release();
       if (previous?.isConnected && restoreFocusRef.current?.() !== false) previous.focus({ preventScroll: true });
     };
-  }, [modeless, dismiss, enterRunsDefault]);
+  }, [modeless, dismiss, enterRunsDefault, before]);
   // As for a modal dialog, once the menu it was opened from has given the focus back.
   useEffect(() => {
     const el = ref.current;

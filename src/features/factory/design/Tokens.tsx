@@ -22,7 +22,7 @@ import {
   typeOf,
 } from "./model";
 import { fontOf, openBookFile, useEntryValue } from "./Picture";
-import { openOnCanvas, readFoundations, useDesign } from "./state";
+import { readFoundations, useDesign } from "./state";
 import styles from "./Book.module.css";
 
 /** A foundation says how far it is only when it is not in use. */
@@ -84,7 +84,6 @@ function Card({ entry, on, facts, children }: { entry: DesignEntry; on: boolean;
       className={clsx(styles.card, on && styles.cardOn)}
       aria-pressed={on}
       onClick={() => pick(entry, on)}
-      onDoubleClick={() => openOnCanvas(entry.id)}
     >
       {children}
       <span className={styles.name}>
@@ -123,13 +122,7 @@ function Line({ entry, on, children }: { entry: DesignEntry; on: boolean; childr
   const from = placeOf(entry, lines);
   return (
     <div className={clsx(styles.token, on && styles.tokenOn)}>
-      <button
-        type="button"
-        className={styles.see}
-        aria-pressed={on}
-        onClick={() => pick(entry, on)}
-        onDoubleClick={() => openOnCanvas(entry.id)}
-      >
+      <button type="button" className={styles.see} aria-pressed={on} onClick={() => pick(entry, on)}>
         <span className={styles.specimen} aria-hidden="true">
           {children}
         </span>

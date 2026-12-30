@@ -935,6 +935,7 @@ fn notice(state: &State, task: u32, text: String, at_ms: f64) -> Message {
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     }
 }
 

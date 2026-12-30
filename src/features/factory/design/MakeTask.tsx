@@ -6,7 +6,10 @@ import type { DesignBook, DesignPage, TaskSize } from "@/platform/ipc";
 import { Button, Checkbox, Icon, IconButton, Popup, SegmentedControl, Select, StatusMark, tooltipAttrs } from "@/ui";
 import { confirm } from "@/workbench/messages";
 import { useFactory } from "../store";
+import { BOX_WINDOW_HEIGHT, fadedOf, shownOf } from "../shared/designPlace";
+import { keyOfStart, useStart } from "../shared/DesignPeek";
 import { approve, saidBy, storiesText } from "./approve";
+import { DesignWindow } from "./canvasApi";
 import { isBig, partsOf, portionsOf, sizeFor, storyOf, type Part, type Wanted } from "./features";
 import { framesOn } from "./model";
 import { StoryField } from "./StoryField";
@@ -15,6 +18,8 @@ import { useDesign } from "./state";
 import styles from "./Design.module.css";
 
 const NONE: ReadonlySet<string> = new Set();
+/** What Enter means something else in. */
+const OWN_ENTER = "button, textarea, [role=radio], [role=combobox], [data-design-window]";
 
 export function MakeTask({
   book,
@@ -59,6 +64,7 @@ export function MakeTask({
   }, [book, wanted, tx]);
   const covered = portions.flatMap((p) => p.pages);
   const ticked = covered.filter((p) => !off.has(p.id));
+  const start = useStart(covered.map((p) => shownOf(book, p.id)));
 
   // One design that was asked for by itself has its own name; whatever else is of a feature has that one's.
   const single = wanted.groups.length === 0 && wanted.pages.length === 1;
@@ -164,8 +170,7 @@ export function MakeTask({
           void send();
         }}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || (e.target as Element).closest("button, textarea, [role=radio], [role=combobox]"))
-            return;
+          if (e.key !== "Enter" || (e.target as Element).closest(OWN_ENTER)) return;
           // From a checkbox too, where the browser submits nothing.
           e.preventDefault();
           e.stopPropagation();
@@ -213,6 +218,18 @@ export function MakeTask({
               ? storiesText(stories)
               : tx("One story on the board, to be picked up.")}
         </p>
+        {start && (
+          <div data-design-window="approval">
+            <DesignWindow
+              key={keyOfStart(start)}
+              id="approval"
+              start={start}
+              height={BOX_WINDOW_HEIGHT}
+              label={tx`Design canvas, ${title}`}
+              faded={fadedOf(covered, off)}
+            />
+          </div>
+        )}
         <div className={styles.says}>
           {left.length > 0 && (
             <section aria-label={tx("Left out")}>

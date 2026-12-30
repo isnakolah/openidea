@@ -1079,6 +1079,21 @@ pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeR
     })
 }
 
+/// Shows `html`, a page without an address, and answers when it is ready.
+pub async fn load_html(app: &AppHandle, id: u32, html: String) -> IdeResult<LoadState> {
+    let rx = on_main(app, move |_| {
+        let h = handles(id)?;
+        let rx = h.shared.expect_load();
+        unsafe { drop(h.web.loadHTMLString_baseURL(&NSString::from_str(&html), None)) };
+        Ok(rx)
+    })
+    .await?;
+    Ok(match tokio::time::timeout(Duration::from_secs(10), rx).await {
+        Ok(Ok(state)) => state,
+        Ok(Err(_)) | Err(_) => LoadState::Loading,
+    })
+}
+
 pub async fn history(app: &AppHandle, id: u32, op: HistoryOp) -> IdeResult<()> {
     on_main(app, move |_| {
         let h = handles(id)?;
@@ -1163,22 +1178,72 @@ pub async fn eval_page_json(app: &AppHandle, id: u32, body: String) -> IdeResult
     .await
 }
 
-fn encode_jpeg(image: &NSImage, quality: f64) -> IdeResult<String> {
-    let failed = || IdeError::internal("could not encode the screenshot");
-    let tiff = image.TIFFRepresentation().ok_or_else(failed)?;
-    let rep = NSBitmapImageRep::imageRepWithData(&tiff).ok_or_else(failed)?;
+/// Whether every pixel is the same: rows of `row` bytes, the first `used` of them pixels of `pixel` bytes.
+fn is_flat(pixels: &[u8], row: usize, used: usize, pixel: usize) -> bool {
+    if row == 0 || pixel == 0 {
+        return true;
+    }
+    let first = pixels.get(..pixel);
+    pixels.chunks(row).all(|line| line[..used.min(line.len())].chunks_exact(pixel).all(|p| Some(p) == first))
+}
+
+/// One flat colour, or pixels that can't be read: nothing shows that the page was drawn.
+fn is_blank(rep: &NSBitmapImageRep) -> bool {
+    let size = |n: isize| usize::try_from(n).unwrap_or(0);
+    let (row, pixel) = (size(rep.bytesPerRow()), size(rep.bitsPerPixel()) / 8);
+    let (wide, high) = (size(rep.pixelsWide()), size(rep.pixelsHigh()));
+    let data = rep.bitmapData();
+    if data.is_null() || rep.isPlanar() {
+        return true;
+    }
+    // SAFETY: the data of a rep that is not planar is `bytesPerRow` times its height, and `rep` outlives the slice.
+    is_flat(unsafe { std::slice::from_raw_parts(data, row * high) }, row, wide * pixel, pixel)
+}
+
+fn cannot_encode() -> IdeError {
+    IdeError::internal("could not encode the screenshot")
+}
+
+fn bitmap(image: &NSImage) -> IdeResult<Retained<NSBitmapImageRep>> {
+    let tiff = image.TIFFRepresentation().ok_or_else(cannot_encode)?;
+    NSBitmapImageRep::imageRepWithData(&tiff).ok_or_else(cannot_encode)
+}
+
+fn jpeg(rep: &NSBitmapImageRep, quality: f64) -> IdeResult<Vec<u8>> {
     let factor: Retained<AnyObject> = unsafe { msg_send![class!(NSNumber), numberWithDouble: quality] };
     let key = NSString::from_str("NSImageCompressionFactor");
     let properties = NSDictionary::<NSString, AnyObject>::from_slices(&[&*key], &[&*factor]);
     let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::JPEG, &properties) }
-        .ok_or_else(failed)?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(data.to_vec()))
+        .ok_or_else(cannot_encode)?;
+    Ok(data.to_vec())
 }
 
 /// The page as shown, as base64 JPEG; `max_pixels` caps its width (for Claude). A hidden page
 /// (an IDE overlay covers it) is drawn as it is now, without waiting for a screen update: those
 /// don't come while it is hidden, and it is never shown just to be pictured.
 pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option<f64>) -> IdeResult<String> {
+    let encode = move |image: &NSImage| {
+        let rep = bitmap(image)?;
+        jpeg(&rep, quality)
+    };
+    Ok(base64::engine::general_purpose::STANDARD.encode(shoot(app, id, max_pixels, encode).await?))
+}
+
+/// The page as a JPEG at most `max_pixels` wide; `None` when it is one flat colour, so was not drawn.
+pub async fn picture(app: &AppHandle, id: u32, quality: f64, max_pixels: f64) -> IdeResult<Option<Vec<u8>>> {
+    shoot(app, id, Some(max_pixels), move |image| {
+        let rep = bitmap(image)?;
+        if is_blank(&rep) { Ok(None) } else { jpeg(&rep, quality).map(Some) }
+    })
+    .await
+}
+
+async fn shoot<T: Send + 'static>(
+    app: &AppHandle,
+    id: u32,
+    max_pixels: Option<f64>,
+    encode: impl Fn(&NSImage) -> IdeResult<T> + Send + 'static,
+) -> IdeResult<T> {
     on_main_later(app, Duration::from_secs(10), move |_, reply| {
         let h = handles(id)?;
         let hidden = h.container.isHidden();
@@ -1199,7 +1264,7 @@ pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option
         let block = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
             reply.send(match unsafe { image.as_ref() } {
                 // A hidden page may draw nothing at all.
-                Some(image) => encode_jpeg(image, quality).map_err(|e| {
+                Some(image) => encode(image).map_err(|e| {
                     if hidden {
                         IdeError::unavailable(
                             "the page is hidden behind the IDE right now (a popup or a panel covers it), so it can't be \
@@ -1434,7 +1499,7 @@ pub async fn clear_site_data(app: &AppHandle, project_key: String, names: Option
 
 #[cfg(test)]
 mod tests {
-    use super::same_page;
+    use super::{is_flat, same_page};
 
     #[test]
     fn the_page_shown_is_the_same_page_whatever_its_trailing_slash() {
@@ -1443,5 +1508,26 @@ mod tests {
         assert!(!same_page("http://127.0.0.1:8765/", "http://127.0.0.1:8765/prices.js"));
         assert!(!same_page("http://127.0.0.1:8765/", "http://127.0.0.1:8765/#total"));
         assert!(!same_page("", "http://127.0.0.1:8765/"));
+    }
+
+    #[test]
+    fn a_picture_of_one_colour_is_flat_whatever_pads_its_rows() {
+        // Two rows of two RGB pixels, each row with two bytes of padding.
+        let mut pixels = [9, 9, 9, 9, 9, 9, 1, 2, 9, 9, 9, 9, 9, 9, 3, 4];
+        assert!(is_flat(&pixels, 8, 6, 3));
+        pixels[12] = 8;
+        assert!(!is_flat(&pixels, 8, 6, 3));
+    }
+
+    #[test]
+    fn a_picture_without_pixels_is_flat() {
+        assert!(is_flat(&[], 8, 6, 3));
+        assert!(is_flat(&[], 0, 0, 0));
+    }
+
+    #[test]
+    fn a_flat_colour_need_not_be_grey() {
+        assert!(is_flat(&[10, 20, 30, 10, 20, 30], 6, 6, 3));
+        assert!(!is_flat(&[10, 20, 30, 30, 20, 10], 6, 6, 3));
     }
 }

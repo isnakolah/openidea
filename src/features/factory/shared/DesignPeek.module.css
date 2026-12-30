@@ -1,0 +1,4 @@
+.peek {
+  min-width: 0;
+  margin-block: var(--space-1);
+}
