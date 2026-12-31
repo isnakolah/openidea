@@ -1,11 +1,12 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAction, registerActions } from "@/platform/actions";
-import type { FactoryAction, FactorySnapshot, Usage, UsagePart, WaitingStart } from "@/platform/ipc";
+import type { FactoryAction, FactorySnapshot, OwnWork, TaskCard, Usage, UsagePart, WaitingStart } from "@/platform/ipc";
 import { orders } from "../sample/board";
 import { inUse } from "../sample/limits";
-import { at } from "../sample/people";
-import { meter, tableForTwo } from "../sample/table";
+import { at, busy, member } from "../sample/people";
+import { draftedReview } from "../sample/review";
+import { card, meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { taskName } from "../shared/names";
 import { useFactory } from "../store";
@@ -14,6 +15,7 @@ import {
   draftOf,
   partsShown,
   placesOf,
+  placesTaken,
   planRows,
   queueText,
   readLimits,
@@ -108,6 +110,62 @@ describe("the tightest limit", () => {
     const factory = { ...withLimits(), usage: before };
     expect(tightest(factory, NOW)).toBeNull();
     expect(ringText(factory, NOW)).toBe("Limits: none is set");
+  });
+});
+
+describe("who takes a place", () => {
+  const builder = member("builder", 1, busy(102, "Writing the queue rules", "14:48"));
+  const members = [builder, member("builder", 2), member("builder", 3), member("tester", 1)];
+  const building = (id: number, over: Partial<TaskCard> = {}) => card(id, { state: "building", ...over });
+  const built = building(102, { people: ["Builder-1"] });
+  const hold = (reason: NonNullable<TaskCard["hold"]>["reason"]) => ({ reason, text: "", sinceMs: NOW });
+  const taken = (...cards: TaskCard[]) => placesTaken({ cards, members }).builder;
+  const own: OwnWork = {
+    kind: "branch",
+    label: "try/phone-orders",
+    branch: "try/phone-orders",
+    commit: null,
+    commits: 2,
+    uncommitted: 0,
+    lastMs: NOW,
+    session: null,
+    agent: null,
+    pullRequest: null,
+    url: null,
+    threads: 0,
+    author: null,
+    asksReview: false,
+  };
+  const yourOwn = Array.from({ length: 32 }, (_, i) => building(i + 1, { own }));
+
+  it("is not the person's own work", () => {
+    expect(taken(...yourOwn, built)).toEqual([102]);
+  });
+
+  it("is no card that nobody is on, that is set aside or that is a review", () => {
+    expect(taken(building(103))).toEqual([]);
+    expect(taken({ ...built, hold: hold("setAside") })).toEqual([]);
+    expect(taken({ ...draftedReview().card, state: "building", people: ["Builder-1"] })).toEqual([]);
+  });
+
+  it("is a card that waits for its busy Builder, and one the Committer sorts until it asks", () => {
+    expect(taken(built, building(103, { people: ["Builder-1"] }))).toEqual([102, 103]);
+    const sorted = building(102, { people: ["Committer"] });
+    expect(taken(sorted)).toEqual([102]);
+    expect(taken({ ...sorted, hold: hold("decision") })).toEqual([]);
+  });
+
+  it("is no test that is blocked", () => {
+    const team = [member("tester", 1, busy(45, "Loading it on a slow connection", "14:35"))];
+    const tested = card(45, { state: "testing", people: ["Tester-1"] });
+    expect(placesTaken({ cards: [tested], members: team }).tester).toEqual([45]);
+    expect(placesTaken({ cards: [{ ...tested, hold: hold("blocked") }], members: team }).tester).toEqual([]);
+  });
+
+  it("adds the Builders at work elsewhere on the machine", () => {
+    const machine = { builders: 1, testers: 0, buildersElsewhere: 2, testersElsewhere: 0 };
+    const [builders] = placesOf({ ...withLimits(), cards: [...yourOwn, built], members, machine });
+    expect(builders!.used).toBe(3);
   });
 });
 

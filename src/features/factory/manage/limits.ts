@@ -7,6 +7,7 @@ import type {
   Limits,
   Meter,
   PlanWindow,
+  TaskCard,
   TaskDetail,
   Usage,
   UsagePart,
@@ -246,19 +247,36 @@ interface Place {
   most: number;
 }
 
-/** The tasks that take a place of the team now: what waits for the person or for a repair takes none. */
+/** Not a ticket the board only shows, nor the person's own work or review: nobody on the team takes those. */
+export const isForTeam = (card: TaskCard) => !card.mirror && !card.own && !card.review;
+
+/** Stopped until somebody does something about it. */
+const isStopped = ({ hold, people }: TaskCard) =>
+  hold?.reason === "setAside" ||
+  hold?.reason === "blocked" ||
+  hold?.reason === "failedRestarts" ||
+  hold?.reason === "missingRunner" ||
+  // The Committer keeps it back until the person has answered.
+  (hold?.reason === "decision" && people.includes("Committer"));
+
+/**
+ * The tasks somebody builds or tests now, as the factory counts them: what waits for the person or for a repair
+ * takes no place, nor does a card the team leaves to the person.
+ */
 export function placesTaken({ cards, members }: Pick<FactorySnapshot, "cards" | "members">): {
   builder: number[];
   tester: number[];
 } {
-  const taken = (reason: string | undefined) =>
-    reason !== "setAside" && reason !== "blocked" && reason !== "failedRestarts" && reason !== "missingRunner";
-  const tested = new Set(members.filter((m) => m.role === "tester").map((m) => m.task));
-  const ids = (all: typeof cards) => all.map((c) => c.id).sort((a, b) => a - b);
-  return {
-    builder: ids(cards.filter((c) => c.state === "building" && !c.mirror && taken(c.hold?.reason))),
-    tester: ids(cards.filter((c) => c.state === "testing" && tested.has(c.id))),
-  };
+  const testers = members.filter((m) => m.role === "tester");
+  const others = members.filter((m) => m.role !== "tester" && m.role !== "committer");
+  // A card names who has it, also while they finish another one first; while the Committer sorts, only the member does.
+  const at = (state: TaskCard["state"], team: typeof members) =>
+    cards
+      .filter((c) => c.state === state && isForTeam(c) && !isStopped(c))
+      .filter((c) => team.some((m) => m.task === c.id || c.people.includes(m.name)))
+      .map((c) => c.id)
+      .sort((a, b) => a - b);
+  return { builder: at("building", others), tester: at("testing", testers) };
 }
 
 /** Of those, the tasks in one repository: first what is built, then what is tested. */

@@ -1,6 +1,6 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FactoryAction, FactorySnapshot, Usage, UsageRecord } from "@/platform/ipc";
+import type { FactoryAction, FactorySnapshot, OwnWork, TaskCard, Usage, UsageRecord } from "@/platform/ipc";
 import { registerAction } from "@/platform/actions";
 import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
 import { orders } from "../sample/board";
@@ -8,7 +8,8 @@ import { ordersFactory } from "../sample/factory";
 import { noHealth } from "../sample/health";
 import { inUse } from "../sample/limits";
 import { at } from "../sample/people";
-import { meter, tableForTwo } from "../sample/table";
+import { draftedReview } from "../sample/review";
+import { card, meter, tableForTwo } from "../sample/table";
 import { setNow } from "../shared/format";
 import { taskName } from "../shared/names";
 import { useFactory } from "../store";
@@ -132,6 +133,21 @@ describe("the limits table", () => {
     expect(limit("builders").textContent).toContain("#53 waits for one");
     reactAct(() => hold(using({ memoryGb: meter(4, 4) })));
     expect(limit("memoryGb").textContent).toContain("new starts wait");
+  });
+
+  it("names no work or review of the person's own as what waits for a place", async () => {
+    const factory = base();
+    const { review } = draftedReview().card;
+    const own = { kind: "branch", label: "try/phone-orders" } as OwnWork;
+    const first = (id: number, over: Partial<TaskCard>) => card(id, { next: true, order: -1, sinceMs: 1, ...over });
+    const yours = (["planned", "testing"] as const).flatMap((state, i) => [
+      first(90 + i, { state, own }),
+      first(92 + i, { state, review }),
+    ]);
+    const limits = { ...factory.limits, builders: 1, testers: 1 };
+    await show({ ...factory, cards: [...yours, ...factory.cards], limits });
+    expect(limit("builders").textContent).toContain("#53 waits for one");
+    expect(limit("testers").textContent).toContain("#44 waits for one");
   });
 
   it("lets the person start or give up their own from the page, which keeps the focus", async () => {

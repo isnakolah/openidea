@@ -4,6 +4,7 @@ import type { FactorySnapshot, HoldReason, TaskCard, Usage, UsagePart } from "@/
 import { dollars, money, now } from "../shared/format";
 import { taskName } from "../shared/names";
 import {
+  isForTeam,
   placesOf,
   planRows,
   quickTokensOf,
@@ -190,14 +191,16 @@ function meterRow({ usage, title }: FactorySnapshot, { id, name }: (typeof METER
 function nextFor({ cards, members }: FactorySnapshot, place: "builders" | "testers"): TaskCard | undefined {
   if (place === "testers") {
     const tested = new Set(members.flatMap((m) => (m.role === "tester" && m.task !== null ? [m.task] : [])));
-    return cards.filter((c) => c.state === "testing" && !tested.has(c.id)).sort((a, b) => a.sinceMs - b.sinceMs)[0];
+    return cards
+      .filter((c) => c.state === "testing" && isForTeam(c) && !tested.has(c.id))
+      .sort((a, b) => a.sinceMs - b.sinceMs)[0];
   }
   const open = new Set(cards.filter((c) => c.state !== "done").map((c) => c.id));
   return cards
     .filter(
       (c) =>
         c.state === "planned" &&
-        !c.mirror &&
+        isForTeam(c) &&
         (c.hold === null || c.hold.reason === "capacity") &&
         !c.after.some((id) => open.has(id)),
     )
