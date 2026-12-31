@@ -1,5 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import type { Locator, Page } from "@playwright/test";
+import type { AgentTask } from "../src/bindings";
 import { expect, ipcCalls, stubDesktop, test } from "./fixtures";
 
 const EVIDENCE = process.env.AGENT_INLINE_REVIEW_EVIDENCE;
@@ -928,8 +929,70 @@ test("the bar does not cover the first line of a file shown from its top", async
   expect(await page.locator(".cm-scroller").evaluate((el) => el.scrollTop)).toBe(0);
 });
 
-/** The status bar's count of the files that wait. */
-const waiting = (page: Page) => page.locator('footer [data-status-item="agents.review"]').getByRole("button");
+/** The count of the files that wait, on the Shelf of the task that changed them (`showTask`). */
+const waiting = (page: Page) =>
+  page.locator("[data-testid='activity-bar']:visible").getByRole("button", { name: / files? to review$/ });
+
+const TASK: AgentTask = {
+  id: "review",
+  title: "Raise the limits",
+  provider: "codex",
+  status: "ready",
+  isolation: "local",
+  model: null,
+  cwd: "/dev/acme-api",
+  branch: null,
+  base: null,
+  baseCommit: null,
+  error: null,
+  createdMs: 0,
+  updatedMs: 0,
+  config: [],
+  commands: [],
+  usage: null,
+  queue: [],
+};
+
+/** Shows the conversation of a finished task that changed the files `names`, beside the editor. */
+async function showTask(page: Page, names: string[]) {
+  await page.evaluate(
+    async ({ task, names }) => {
+      const changes = names.map((relPath) => ({
+        path: `${task.cwd}/${relPath}`,
+        relPath,
+        kind: "modified",
+        added: 1,
+        removed: 1,
+        oldPath: null,
+        repo: null,
+      }));
+      const entries = [
+        { type: "user", text: "Raise the limits", attachments: [] },
+        { type: "agent", text: "Raised them." },
+      ];
+      const backend = "/src/editor/core/backend.ts";
+      const { files } = (await import(/* @vite-ignore */ backend)).docBackend();
+      const textOf = (args: Record<string, unknown>): string => files.get(String(args.path)) ?? "";
+      const h = window.__ipc.handlers;
+      h.agent_changes = () => changes;
+      h.agent_recorded_changes = () => [];
+      h.agent_entries = () => entries;
+      h.agent_base_text = () => "";
+      h.fs_read_text = textOf;
+      h.fs_probe = (args) => ({ size: textOf(args).length, binary: false, tooLarge: false });
+      const store = "/src/features/agents/store.ts";
+      const { useAgents, openTask } = await import(/* @vite-ignore */ store);
+      useAgents.setState({
+        loaded: true,
+        tasks: new Map([[task.id, task]]),
+        entries: new Map([[task.id, entries]]),
+        changes: new Map([[task.id, changes]]),
+      });
+      openTask(task.id, { focus: false });
+    },
+    { task: TASK, names },
+  );
+}
 const openPath = (page: Page, path: string, text: string) =>
   page.evaluate(
     async ({ path, text }) => {
@@ -943,6 +1006,8 @@ const openPath = (page: Page, path: string, text: string) =>
   );
 
 test("a file with nothing to answer leads to the next file while others wait", async ({ workbench: page }) => {
+  // Room for the conversation beside an editor as wide as without it.
+  await page.setViewportSize({ width: 1800, height: 900 });
   await stubDesktop(page);
   const text = `${lines.join("\n")}\n`;
   await queueFiles(page, {
@@ -950,6 +1015,7 @@ test("a file with nothing to answer leads to the next file while others wait", a
     "/dev/acme-api/q2.txt": { text, hunks: [valueHunk(100), valueHunk(150)] },
     "/dev/acme-api/q4.txt": { text, hunks: [valueHunk(30)] },
   });
+  await showTask(page, ["q1.txt", "q2.txt", "q4.txt"]);
   const current = page.locator(".cm-content > .cm-line.cm-openidea-reviewCurrent");
   await expect(waiting(page)).toHaveText("3 files to review");
   await openPath(page, "/dev/acme-api/q3.txt", text);
@@ -1047,27 +1113,29 @@ test("the problem count of a file stays in sight under the bar", async ({ workbe
   await expect.poll(gap).toBe(5);
 });
 
-test("an agent chat in the editor area leaves the queue one click away", async ({ workbench: page }) => {
+test("an agent's page in the editor area leaves the queue one click away", async ({ workbench: page }) => {
   await stubDesktop(page);
   await queueFiles(page, {
     "/dev/acme-api/chat.txt": { text: `${lines.join("\n")}\n`, hunks: [valueHunk(20), valueHunk(100)] },
   });
-  // Past the first change: a move from this editor, now behind the chat, would go to the second.
+  // Past the first change: a move from this editor, soon behind the page, would go to the second.
   await caretAt(page, 60);
-  await page.evaluate(async () => {
-    const store = "/src/features/agents/storeState.ts";
-    const { useAgents } = await import(/* @vite-ignore */ store);
-    useAgents.setState({ loaded: true, sessionLocation: "editor" });
-  });
-  await page.getByRole("button", { name: "New Task" }).first().click();
+  await showTask(page, ["chat.txt"]);
   await expect(page.locator("[data-agent-composer] .cm-content").first()).toBeVisible();
+  // The chat is beside the editor; what covers the file is the task's Changes page.
+  await page.evaluate(async (task) => {
+    const service = "/src/workbench/contributions.ts";
+    const { agentChangesInput, editorService } = await import(/* @vite-ignore */ service);
+    await editorService().openInput(agentChangesInput(task), { focus: true });
+  }, TASK.id);
+  await expect(page.locator('[data-editor-area] section[aria-label="Changes"]')).toBeVisible();
   await expect(bar(page)).toHaveCount(0);
   await expect(waiting(page)).toHaveText("1 file to review");
   await waiting(page).click();
   await expect(page.locator(".cm-content > .cm-line.cm-openidea-reviewCurrent")).toHaveText("const value_20 = 20;");
 });
 
-test("in a narrow window the count waits in the status bar's menu, and Next File fits", async ({ workbench: page }) => {
+test("in a narrow editor Next File fits and leads to the waiting file", async ({ workbench: page }) => {
   await stubDesktop(page);
   const text = `${lines.join("\n")}\n`;
   await queueFiles(page, { "/dev/acme-api/n1.txt": { text, hunks: [valueHunk(20)] } });
@@ -1077,9 +1145,7 @@ test("in a narrow window the count waits in the status bar's menu, and Next File
   const [outer, inner] = [(await bar(page).boundingBox())!, (await button.boundingBox())!];
   expect(inner.x).toBeGreaterThanOrEqual(outer.x);
   expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
-  await page.setViewportSize({ width: 420, height: 640 });
-  await page.locator("footer").getByRole("button", { name: "Show more" }).click();
-  await page.getByRole("dialog", { name: "Show more" }).getByRole("button", { name: "1 file to review" }).click();
+  await button.click();
   await expect(bar(page)).toContainText("1 of 1");
 });
 
@@ -1121,10 +1187,8 @@ test("the change shortcuts work wherever the focus is, but in a terminal they ar
         const { useAgents } = await import(/* @vite-ignore */ store);
         useAgents.setState({ loaded: true });
       });
-      await page
-        .getByRole("group", { name: "Agents", exact: true })
-        .getByRole("button", { name: "New", exact: true })
-        .click();
+      // Its button is in the title bar, or in the Agents window once that is open, where it also closes the box.
+      await run(page, "agents.newTask");
       await page.locator("[data-agent-composer] .cm-content").first().click();
     },
   };

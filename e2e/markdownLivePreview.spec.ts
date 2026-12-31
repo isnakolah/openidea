@@ -663,9 +663,8 @@ test("drags table column borders to resize across Preview Only, Split, and Live 
 
   // 1) Preview Only: table starts auto-balanced; dragging divider between Option A (col 1) and Option B (col 2) rightward by 120px switches it cleanly to user-resized.
   const previewSelector = '[role="document"][aria-label="Markdown preview"]';
-  const previewBtn = page.getByRole("button", { name: "Preview Only", exact: true });
-  await previewBtn.click();
-  await expect(previewBtn).toHaveAttribute("aria-pressed", "true");
+  await chooseMarkdownView(page, "Preview Only");
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Preview Only");
   await expect(page.locator(".cm-content")).toBeHidden();
   await expect(page.locator(previewSelector).locator("table")).toHaveCount(2);
   await expect
@@ -729,7 +728,7 @@ test("drags table column borders to resize across Preview Only, Split, and Live 
 
   // 3) Switching to Live Preview keeps the same custom proportions and leaves the `.md` source untouched.
   const liveSelector = '[data-markdown-rich-editor] [role="textbox"][aria-label="Rich Markdown editor"]';
-  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Live Preview");
   await expect(page.locator(liveSelector).locator("table")).toHaveCount(2);
 
   const inLive = await measureCols(liveSelector);
@@ -774,7 +773,7 @@ test("drags table column borders to resize across Preview Only, Split, and Live 
   const liveTotal = afterLiveDrag.widths.reduce((a, b) => a + b, 0);
   const liveCol1Ratio = afterLiveDrag.widths[1]! / liveTotal;
 
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(page.locator(previewSelector).locator("table")).toHaveCount(2);
   const inSplit = await measureCols(previewSelector);
   expect(inSplit.resized).toBe("fill");
