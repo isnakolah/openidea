@@ -24,7 +24,7 @@ vi.mock("@/bindings", async (original) => {
 import { useAgents } from "../store";
 import { activateFollowController } from "./controller";
 import { AWAY, FOLLOWING, isFollowing } from "./followState";
-import { resetFollow, switchOff, useFollow } from "./followStore";
+import { resetFollow, switchOff, taskStyle, useFollow } from "./followStore";
 import { goBack, goToStep, skipToNow, startFollowing } from "./pacer";
 import type { ToolEntry } from "./model";
 
@@ -234,6 +234,14 @@ describe("Follow opens only what it can open", () => {
     await flush();
     expect(opened()).toEqual([]);
   });
+});
+
+it("takes a task that names no agent, and gives it the neutral style", () => {
+  start();
+  const nameless = { id: "t2", status: "running", isolation: "local" } as AgentTask;
+  expect(() => useAgents.setState((s) => ({ tasks: new Map(s.tasks).set("t2", nameless) }))).not.toThrow();
+  expect(taskStyle("t2").icon).toBe("toolwindow-agents");
+  expect(taskStyle("t1").icon).toBe("agent-claude");
 });
 
 it("marks the files an agent changed with its logo, in the Project view and on the tab", () => {

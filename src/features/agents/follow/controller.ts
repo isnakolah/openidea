@@ -374,12 +374,15 @@ export function activateFollowController(): () => void {
       if (archived.length) clearTasks(archived.map((t) => t.id));
 
       const styles = new Map<string, TaskStyle>();
-      for (const t of live)
+      for (const t of live) {
+        // A task that names no agent keeps the neutral style (`taskStyle`).
+        if (!t.provider) continue;
         styles.set(t.id, {
           label: s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
           color: agentColor(t.provider),
           icon: agentIcon(t.provider, s.providers),
         });
+      }
       if (!sameStyles(styles, f.styles)) patch.styles = styles;
 
       const now = Date.now();
