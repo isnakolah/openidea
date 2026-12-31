@@ -98,103 +98,105 @@
               </button>
             </span>
           </div>
-          <div class="SettingsDialog__pageBody" style="overflow:hidden">
-            <div class="manage__settings">
-              <div class="records__records">
-                <header class="records__bar">
-                  <span>Where the factory reads what the team should know</span>
-                  <button class="Select__trigger Select__chip Chip__surface" aria-expanded="false" aria-haspopup="listbox" aria-label="Add a source" type="button">
-                    <span class="Select__value Select__placeholder">Add Source…</span>
-                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                  </button>
-                  <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>Read All Now</button>
-                </header>
-                <div class="FactoryView__table records__sources" style="--own-columns: 150px minmax(0, 1fr) 100px 80px 24px 24px 20px;" aria-label="Sources" role="table">
-                  <div class="FactoryView__tableHead" role="row">
-                    <span data-col="source" role="columnheader">Source</span>
-                    <span data-col="reads" role="columnheader">What it reads</span>
-                    <span data-col="brought" role="columnheader">Brought</span>
-                    <span data-col="read" role="columnheader"><span data-end="">Read</span></span>
-                    <span data-col="leave" role="columnheader"></span>
-                    <span data-col="again" role="columnheader"></span>
-                    <span data-col="open" role="columnheader"></span>
-                  </div>
-                  <div class="records__entry" role="rowgroup">
-                    <div role="row">
-                      <span data-col="source" role="cell">
-                        <span class="records__line">
-                          <svg class="icons__icon" data-icon="toolwindow-github-issues" aria-hidden="true" height="16" width="16"></svg>
-                          <span class="records__words">GitHub</span>
+          <div class="SettingsDialog__pageViewport">
+            <div class="SettingsDialog__pageBody" style="overflow:hidden">
+              <div class="manage__settings">
+                <div class="records__records">
+                  <header class="records__bar">
+                    <span>Where the factory reads what the team should know</span>
+                    <button class="Select__trigger Select__chip Chip__surface" aria-expanded="false" aria-haspopup="listbox" aria-label="Add a source" type="button">
+                      <span class="Select__value Select__placeholder">Add Source…</span>
+                      <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    </button>
+                    <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>Read All Now</button>
+                  </header>
+                  <div class="FactoryView__table records__sources" style="--own-columns: 150px minmax(0, 1fr) 100px 80px 24px 24px 20px;" aria-label="Sources" role="table">
+                    <div class="FactoryView__tableHead" role="row">
+                      <span data-col="source" role="columnheader">Source</span>
+                      <span data-col="reads" role="columnheader">What it reads</span>
+                      <span data-col="brought" role="columnheader">Brought</span>
+                      <span data-col="read" role="columnheader"><span data-end="">Read</span></span>
+                      <span data-col="leave" role="columnheader"></span>
+                      <span data-col="again" role="columnheader"></span>
+                      <span data-col="open" role="columnheader"></span>
+                    </div>
+                    <div class="records__entry" role="rowgroup">
+                      <div role="row">
+                        <span data-col="source" role="cell">
+                          <span class="records__line">
+                            <svg class="icons__icon" data-icon="toolwindow-github-issues" aria-hidden="true" height="16" width="16"></svg>
+                            <span class="records__words">GitHub</span>
+                          </span>
                         </span>
-                      </span>
-                      <span class="records__act records__secondary" data-col="reads" role="cell"><span class="records__what">31 issues of this repository, read only</span></span>
-                      <span class="records__muted" aria-live="polite" data-col="brought" role="cell">1 change</span>
-                      <span class="records__muted" data-col="read" data-end="" role="cell">10:00</span>
-                      <span class="records__act" data-col="leave" role="cell">
-                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out GitHub" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
-                        </button>
-                      </span>
-                      <span class="records__act" data-col="again" role="cell">
-                        <button class="Button__iconButton Button__is-small" aria-label="Read GitHub Now" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
-                        </button>
-                      </span>
-                      <span class="records__act" data-col="open" role="cell">
-                        <button class="Button__iconButton Button__is-small records__toggle" aria-description="Read today 10:00" aria-expanded="false" aria-label="Details of GitHub" title="" type="button">
-                          <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                        </button>
-                      </span>
+                        <span class="records__act records__secondary" data-col="reads" role="cell"><span class="records__what">31 issues of this repository, read only</span></span>
+                        <span class="records__muted" aria-live="polite" data-col="brought" role="cell">1 change</span>
+                        <span class="records__muted" data-col="read" data-end="" role="cell">10:00</span>
+                        <span class="records__act" data-col="leave" role="cell">
+                          <button class="Button__iconButton Button__is-small" aria-label="Leave Out GitHub" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </span>
+                        <span class="records__act" data-col="again" role="cell">
+                          <button class="Button__iconButton Button__is-small" aria-label="Read GitHub Now" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </span>
+                        <span class="records__act" data-col="open" role="cell">
+                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Read today 10:00" aria-expanded="false" aria-label="Details of GitHub" title="" type="button">
+                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                    <div class="records__entry" role="rowgroup">
+                      <div role="row">
+                        <span data-col="source" role="cell">
+                          <span class="records__line">
+                            <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
+                            <span class="records__words">Jira</span>
+                          </span>
+                        </span>
+                        <span class="records__act records__secondary" data-col="reads" role="cell">
+                          <span class="records__what">Not signed in, so it is skipped</span>
+                          <button class="Button__button Button__secondary Button__small records__small" type="button">Sign In…</button>
+                        </span>
+                        <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
+                        <span class="records__muted" data-col="read" data-end="" role="cell">Not signed in</span>
+                        <span class="records__act" data-col="leave" role="cell">
+                          <button class="Button__iconButton Button__is-small" aria-label="Leave Out Jira" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </span>
+                        <span class="records__act" data-col="again" role="cell"></span>
+                        <span class="records__act" data-col="open" role="cell"></span>
+                      </div>
+                    </div>
+                    <div class="records__entry" role="rowgroup">
+                      <div role="row">
+                        <span data-col="source" role="cell">
+                          <span class="records__line">
+                            <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
+                            <span class="records__words">Azure DevOps</span>
+                          </span>
+                        </span>
+                        <span class="records__act records__secondary" data-col="reads" role="cell">
+                          <span class="records__what">Not signed in, so it is skipped</span>
+                          <button class="Button__button Button__secondary Button__small records__small" type="button">Sign In…</button>
+                        </span>
+                        <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
+                        <span class="records__muted" data-col="read" data-end="" role="cell">Not signed in</span>
+                        <span class="records__act" data-col="leave" role="cell">
+                          <button class="Button__iconButton Button__is-small" aria-label="Leave Out Azure DevOps" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </span>
+                        <span class="records__act" data-col="again" role="cell"></span>
+                        <span class="records__act" data-col="open" role="cell"></span>
+                      </div>
                     </div>
                   </div>
-                  <div class="records__entry" role="rowgroup">
-                    <div role="row">
-                      <span data-col="source" role="cell">
-                        <span class="records__line">
-                          <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
-                          <span class="records__words">Jira</span>
-                        </span>
-                      </span>
-                      <span class="records__act records__secondary" data-col="reads" role="cell">
-                        <span class="records__what">Not signed in, so it is skipped</span>
-                        <button class="Button__button Button__secondary Button__small records__small" type="button">Sign In…</button>
-                      </span>
-                      <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
-                      <span class="records__muted" data-col="read" data-end="" role="cell">Not signed in</span>
-                      <span class="records__act" data-col="leave" role="cell">
-                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out Jira" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
-                        </button>
-                      </span>
-                      <span class="records__act" data-col="again" role="cell"></span>
-                      <span class="records__act" data-col="open" role="cell"></span>
-                    </div>
-                  </div>
-                  <div class="records__entry" role="rowgroup">
-                    <div role="row">
-                      <span data-col="source" role="cell">
-                        <span class="records__line">
-                          <svg class="icons__icon icons__mono" data-icon="ticket" aria-hidden="true" height="16" width="16"></svg>
-                          <span class="records__words">Azure DevOps</span>
-                        </span>
-                      </span>
-                      <span class="records__act records__secondary" data-col="reads" role="cell">
-                        <span class="records__what">Not signed in, so it is skipped</span>
-                        <button class="Button__button Button__secondary Button__small records__small" type="button">Sign In…</button>
-                      </span>
-                      <span class="records__muted" aria-live="polite" data-col="brought" role="cell"></span>
-                      <span class="records__muted" data-col="read" data-end="" role="cell">Not signed in</span>
-                      <span class="records__act" data-col="leave" role="cell">
-                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out Azure DevOps" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
-                        </button>
-                      </span>
-                      <span class="records__act" data-col="again" role="cell"></span>
-                      <span class="records__act" data-col="open" role="cell"></span>
-                    </div>
-                  </div>
+                  <p class="records__foot">Read again about every 15 minutes while the project is open. The factory never writes to them unless you allow it for a task.</p>
                 </div>
-                <p class="records__foot">Read again about every 15 minutes while the project is open. The factory never writes to them unless you allow it for a task.</p>
               </div>
             </div>
           </div>

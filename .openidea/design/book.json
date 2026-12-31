@@ -24,6 +24,6 @@
   "samples": ["ORD", "Acme", "Contoso", "Orders", "noor", "dev"],
   "foundations": "read",
   "foundationsLeft": [
-    { "kind": "colour", "left": 300, "withheld": 0 }
+    { "kind": "colour", "left": 301, "withheld": 0 }
   ]
 }

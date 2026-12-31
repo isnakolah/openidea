@@ -43,11 +43,12 @@
   max-width: 100%;
   gap: var(--space-1) var(--space-4);
 }
-.pages-editor-Editor__inlineLabel::after {
-  content: ":";
-}
 .pages-editor-Editor__inlineNumber {
   width: 64px;
+}
+.pages-editor-Editor__lineUnit {
+  width: 108px;
+  min-width: 0;
 }
 .pages-editor-Editor__inlineText {
   width: 180px;
@@ -425,8 +426,8 @@
   color: var(--fg-editor, var(--fg));
   font-family: var(--openidea-editor-font, var(--font-mono));
   font-weight: var(--fw-code);
-  font-size: var(--fs-code);
-  line-height: var(--lh-code);
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: var(--openidea-editor-line-height, var(--lh-code));
   overflow: auto;
 }
 .pages-editor-Editor__previewLine {
@@ -477,8 +478,8 @@
   color: var(--fg-editor, var(--fg));
   font-family: var(--openidea-editor-font, var(--font-mono));
   font-weight: var(--fw-code);
-  font-size: var(--fs-code);
-  line-height: var(--lh-code);
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: var(--openidea-editor-line-height, var(--lh-code));
 }
 .pages-editor-Editor__gitBlame {
   display: inline-block;

@@ -127,17 +127,104 @@
   overflow-x: auto;
   border-collapse: collapse;
 }
+.MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper):has(> table[data-col-balanced]), .MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper):has(> table[data-col-resized]) {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 1em;
+}
+.MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper) > table[data-col-balanced]:last-child, .MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper) > table[data-col-resized]:last-child {
+  margin-bottom: 0;
+}
+.MarkdownProse__prose table[data-col-balanced] {
+  display: table;
+  width: 100%;
+  table-layout: auto;
+}
+.MarkdownProse__prose table[data-col-balanced] col[data-md-auto-col] {
+  width: var(--md-auto-col-width);
+}
+.MarkdownProse__prose table[data-col-resized="fill"] {
+  display: table;
+  width: 100%;
+  max-width: none;
+  min-width: var(--md-table-min-width, 0px);
+  table-layout: fixed;
+}
+.MarkdownProse__prose table[data-col-resized="px"] {
+  display: table;
+  width: var(--md-table-width);
+  max-width: none;
+  table-layout: fixed;
+}
+.MarkdownProse__prose table[data-col-resized] col[data-md-col] {
+  width: var(--md-col-width) !important;
+}
 .MarkdownProse__prose th, .MarkdownProse__prose td {
   padding: 4px 10px;
   border: 1px solid var(--border-strong);
-  overflow-wrap: normal;
+  vertical-align: top;
+  overflow-wrap: break-word;
 }
-.MarkdownProse__prose td code, .MarkdownProse__prose td a {
-  overflow-wrap: anywhere;
+.MarkdownProse__prose table[data-col-resized] :is(th, td) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.MarkdownProse__prose table[data-col-resized] :is(th, td) [data-md-nowrap] {
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .MarkdownProse__prose th {
   font-weight: 700;
   background: var(--bg-editor-inline, var(--bg-elev));
+}
+.MarkdownProse__prose th code, .MarkdownProse__prose td code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.MarkdownProse__prose :is(th, td) [data-md-nowrap] {
+  white-space: nowrap;
+}
+.MarkdownProse__prose :is(th, td) [data-md-breakable] {
+  overflow-wrap: anywhere;
+}
+.MarkdownProse__prose :is(th, td):has([data-md-breakable]) {
+  min-width: 12ch;
+}
+.MarkdownProse__tableColHandle {
+  position: absolute;
+  width: 11px;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.MarkdownProse__tableColHandle[data-active="false"] {
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.MarkdownProse__tableColHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.MarkdownProse__tableColHandle[data-dragging="true"]::after, .MarkdownProse__tableColHandle:focus::after, .MarkdownProse__tableColHandle[data-shown~="focus"]::after, .MarkdownProse__tableColHandle:focus-visible::after, .MarkdownProse__tableColHandle[data-shown~="focus-visible"]::after {
+  background: var(--accent);
+}
+.MarkdownProse__tableColHandle:focus-visible::after, .MarkdownProse__tableColHandle[data-shown~="focus-visible"]::after {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.MarkdownProse__tableColHandle:focus-visible, .MarkdownProse__tableColHandle[data-shown~="focus-visible"] {
+  outline: none;
 }
 .MarkdownProse__prose hr {
   border: none;
@@ -182,7 +269,7 @@
 .Markdown__mode-split .Markdown__group:has(> [data-separator][aria-orientation="vertical"]) .Markdown__editor .cm-openidea-overviewThumb {
   right: 5px;
 }
-.Markdown__mode-split .Markdown__editor .cm-lineWrapping .cm-line {
+.Markdown__mode-split .Markdown__editor .cm-lineWrapping .cm-line, .Markdown__mode-split .Markdown__editor .cm-lineWrapping .cm-openidea-reviewRemovedRow {
   padding-right: var(--cm-overview-width, 0px);
 }
 .Markdown__mode-preview > [data-group] > [data-panel]:first-child, .Markdown__mode-live > [data-group] > [data-panel]:first-child {
@@ -305,7 +392,10 @@
   margin: 0;
   padding-inline-start: 34px;
 }
-.Markdown__codeCopy {
+.Markdown__codeBlock:has(> .Markdown__codeRun) > pre {
+  padding-inline-start: 60px;
+}
+.Markdown__codeCopy, .Markdown__codeRun {
   position: absolute;
   inset-block-start: 4px;
   inset-inline-start: 4px;
@@ -325,14 +415,17 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.Markdown__codeBlock:hover > .Markdown__codeCopy, .Markdown__codeBlock[data-shown~="hover"] > .Markdown__codeCopy, .Markdown__preview [data-mermaid]:hover > .Markdown__codeCopy, .Markdown__preview [data-mermaid][data-shown~="hover"] > .Markdown__codeCopy, .Markdown__codeCopy:focus-visible, .Markdown__codeCopy[data-shown~="focus-visible"], .Markdown__codeCopy[data-copied] {
+.Markdown__codeRun {
+  inset-inline-start: 30px;
+}
+.Markdown__codeBlock:hover > .Markdown__codeCopy, .Markdown__codeBlock[data-shown~="hover"] > .Markdown__codeCopy, .Markdown__codeBlock:hover > .Markdown__codeRun, .Markdown__codeBlock[data-shown~="hover"] > .Markdown__codeRun, .Markdown__preview [data-mermaid]:hover > .Markdown__codeCopy, .Markdown__preview [data-mermaid][data-shown~="hover"] > .Markdown__codeCopy, .Markdown__preview [data-mermaid]:hover > .Markdown__codeRun, .Markdown__preview [data-mermaid][data-shown~="hover"] > .Markdown__codeRun, .Markdown__codeCopy:focus-visible, .Markdown__codeCopy[data-shown~="focus-visible"], .Markdown__codeRun:focus-visible, .Markdown__codeRun[data-shown~="focus-visible"], .Markdown__codeCopy[data-copied] {
   opacity: 1;
   pointer-events: auto;
 }
-.Markdown__codeCopy:hover, .Markdown__codeCopy[data-shown~="hover"] {
+.Markdown__codeCopy:hover, .Markdown__codeCopy[data-shown~="hover"], .Markdown__codeRun:hover, .Markdown__codeRun[data-shown~="hover"] {
   background: var(--bg-toolbar-hover);
 }
-.Markdown__codeCopy:focus-visible, .Markdown__codeCopy[data-shown~="focus-visible"] {
+.Markdown__codeCopy:focus-visible, .Markdown__codeCopy[data-shown~="focus-visible"], .Markdown__codeRun:focus-visible, .Markdown__codeRun[data-shown~="focus-visible"] {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
@@ -392,7 +485,8 @@
   border-radius: 6px;
 }
 .Markdown__preview img[data-natural-width] {
-  width: calc(min(var(--image-width), 100%) * var(--markdown-zoom-scale, 1));
+  width: calc(var(--image-width) * var(--markdown-zoom-scale, 1));
+  max-width: calc(100% * var(--markdown-zoom-scale, 1));
   height: auto;
 }
 .Markdown__preview .image-zoom {
@@ -400,7 +494,7 @@
   max-width: calc(100% * var(--markdown-zoom-scale, 1));
 }
 .Markdown__preview .image-zoom[data-natural-width] {
-  width: calc(min(var(--image-width), 100%) * var(--markdown-zoom-scale, 1));
+  width: calc(var(--image-width) * var(--markdown-zoom-scale, 1));
 }
 .Markdown__preview .image-zoom > .pan-zoom-content > img {
   width: 100%;

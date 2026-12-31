@@ -47,6 +47,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ScratchChooser__folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ScratchChooser__icon {
   flex: none;
 }

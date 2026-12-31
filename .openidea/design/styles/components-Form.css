@@ -98,7 +98,7 @@
   min-width: 0;
   min-height: var(--h-field);
 }
-.components-Form__control > * {
+:where(.components-Form__control > *) {
   max-width: 100%;
 }
 .components-Form__hint {

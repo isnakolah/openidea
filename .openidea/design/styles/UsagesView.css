@@ -170,14 +170,3 @@
   display: flex;
   min-width: 0;
 }
-.UsagesView__sourcePreview {
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-mono);
-  font-size: var(--fs-code);
-  line-height: var(--lh-code);
-}
-.UsagesView__sourcePreview .UsagesView__sourceText[role="region"] {
-  font: inherit;
-  font-weight: var(--fw-code);
-}

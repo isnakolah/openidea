@@ -24,12 +24,20 @@
   background: transparent;
   border: 1.5px solid var(--danger);
 }
+.debugger-editor-editor__waiting::before {
+  background: transparent;
+  border: 1.5px dashed var(--danger);
+}
+.debugger-editor-editor__drop::before {
+  background: var(--danger);
+  opacity: 0.5;
+}
 .debugger-editor-editor__muted::before {
   border-radius: 0;
-  background: url(book:pictures/4586fd177678f360b967c4f5a5ede7e0.svg) center / contain no-repeat;
+  background: url(book:pictures/2fb54ce347c67b7cba3d18e81b1d39fc.svg) center / contain no-repeat;
 }
 :root[data-theme^="dark"] .debugger-editor-editor__muted::before {
-  background-image: url(book:pictures/fae3f07ae3421b238a64da95e8a0f157.svg);
+  background-image: url(book:pictures/4746b18ac29d481e69971613962b53dc.svg);
 }
 .debugger-editor-editor__unverified::before {
   background: var(--fg-gutter);

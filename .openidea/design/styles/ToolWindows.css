@@ -324,6 +324,20 @@
 .ToolWindows__gap[aria-orientation="horizontal"]::before {
   inset: -2px 0;
 }
+.ToolWindows__corner {
+  position: absolute;
+  grid-row: gap-bottom;
+  inset: calc(-1 * var(--space-1));
+  z-index: calc(var(--z-panel) + 1);
+  cursor: move;
+  touch-action: none;
+}
+.ToolWindows__corner[data-corner="left"] {
+  grid-column: gap-left;
+}
+.ToolWindows__corner[data-corner="right"] {
+  grid-column: gap-right;
+}
 .ToolWindows__gap:focus-visible::after, .ToolWindows__gap[data-shown~="focus-visible"]::after {
   content: "";
   position: absolute;
@@ -609,7 +623,10 @@
 .ToolWindows__headerContributedActions::-webkit-scrollbar {
   display: none;
 }
-.ToolWindows__headerActionsShown, .ToolWindows__window:hover .ToolWindows__headerActions, .ToolWindows__window[data-shown~="hover"] .ToolWindows__headerActions, .ToolWindows__window:focus-within .ToolWindows__headerActions, .ToolWindows__window[data-shown~="focus-within"] .ToolWindows__headerActions, .ToolWindows__headerActions:has([aria-expanded="true"]) {
+.ToolWindows__headerActionsShown, .ToolWindows__window:hover .ToolWindows__headerActions, .ToolWindows__window[data-shown~="hover"] .ToolWindows__headerActions, .ToolWindows__window:focus-within .ToolWindows__headerActions, .ToolWindows__window[data-shown~="focus-within"] .ToolWindows__headerActions {
+  opacity: 1;
+}
+.ToolWindows__headerActions:has([aria-expanded="true"]) {
   opacity: 1;
 }
 :root[data-touch] .ToolWindows__headerActions {

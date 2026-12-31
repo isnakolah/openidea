@@ -19,123 +19,125 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="TodoSettingsPage__page">
-      <div class="TodoSettingsPage__options">
-        <label class="Checkbox__row">
-          <span class="Checkbox__boxWrap">
-            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-            </span>
-          </span>
-          <span class="Checkbox__label">Case sensitive</span>
-        </label>
-        <label class="Checkbox__row">
-          <span class="Checkbox__boxWrap">
-            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-            </span>
-          </span>
-          <span class="Checkbox__label">Only in comments</span>
-        </label>
-      </div>
-      <div class="TodoSettingsPage__header">
-        <span>Patterns</span>
-        <button class="Button__iconButton Button__is-small" aria-label="Add Pattern" title="" type="button">
-          <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
-        </button>
-      </div>
-      <div class="TodoSettingsPage__list" aria-label="TODO patterns" role="list">
-        <div class="TodoSettingsPage__row" role="listitem">
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="TodoSettingsPage__page">
+        <div class="TodoSettingsPage__options">
           <label class="Checkbox__row">
             <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" aria-label="Enable TODO" checked="" type="checkbox">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
               <span class="Checkbox__box Checkbox__on" aria-hidden="true">
                 <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
               </span>
             </span>
+            <span class="Checkbox__label">Case sensitive</span>
           </label>
-          <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="TODO">
-          <span class="TodoSettingsPage__swatch" style="background: var(--info);" aria-hidden="true"></span>
-          <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="TODO colour" type="button">
-            <span class="Select__value">Blue</span>
-            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-          </button>
-          <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
-            <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
-          </button>
-        </div>
-        <div class="TodoSettingsPage__row" role="listitem">
           <label class="Checkbox__row">
             <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" aria-label="Enable FIXME" checked="" type="checkbox">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
               <span class="Checkbox__box Checkbox__on" aria-hidden="true">
                 <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
               </span>
             </span>
+            <span class="Checkbox__label">Only in comments</span>
           </label>
-          <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="FIXME">
-          <span class="TodoSettingsPage__swatch" style="background: var(--danger);" aria-hidden="true"></span>
-          <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="FIXME colour" type="button">
-            <span class="Select__value">Red</span>
-            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-          </button>
-          <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
-            <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+        </div>
+        <div class="TodoSettingsPage__header">
+          <span>Patterns</span>
+          <button class="Button__iconButton Button__is-small" aria-label="Add Pattern" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
           </button>
         </div>
-        <div class="TodoSettingsPage__row" role="listitem">
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" aria-label="Enable HACK" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+        <div class="TodoSettingsPage__list" aria-label="TODO patterns" role="list">
+          <div class="TodoSettingsPage__row" role="listitem">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" aria-label="Enable TODO" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
               </span>
-            </span>
-          </label>
-          <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="HACK">
-          <span class="TodoSettingsPage__swatch" style="background: var(--warning);" aria-hidden="true"></span>
-          <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="HACK colour" type="button">
-            <span class="Select__value">Yellow</span>
-            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-          </button>
-          <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
-            <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
-          </button>
-        </div>
-        <div class="TodoSettingsPage__row" role="listitem">
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" aria-label="Enable XXX" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </label>
+            <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="TODO">
+            <span class="TodoSettingsPage__swatch" style="background: var(--info);" aria-hidden="true"></span>
+            <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="TODO colour" type="button">
+              <span class="Select__value">Blue</span>
+              <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+          <div class="TodoSettingsPage__row" role="listitem">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" aria-label="Enable FIXME" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
               </span>
-            </span>
-          </label>
-          <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="XXX">
-          <span class="TodoSettingsPage__swatch" style="background: var(--warning);" aria-hidden="true"></span>
-          <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="XXX colour" type="button">
-            <span class="Select__value">Yellow</span>
-            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-          </button>
-          <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
-            <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+            </label>
+            <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="FIXME">
+            <span class="TodoSettingsPage__swatch" style="background: var(--danger);" aria-hidden="true"></span>
+            <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="FIXME colour" type="button">
+              <span class="Select__value">Red</span>
+              <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+          <div class="TodoSettingsPage__row" role="listitem">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" aria-label="Enable HACK" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+            </label>
+            <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="HACK">
+            <span class="TodoSettingsPage__swatch" style="background: var(--warning);" aria-hidden="true"></span>
+            <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="HACK colour" type="button">
+              <span class="Select__value">Yellow</span>
+              <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+          <div class="TodoSettingsPage__row" role="listitem">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" aria-label="Enable XXX" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+            </label>
+            <input class="Input__input Input__framed Input__mono TodoSettingsPage__keyword" aria-label="Keyword" value="XXX">
+            <span class="TodoSettingsPage__swatch" style="background: var(--warning);" aria-hidden="true"></span>
+            <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="XXX colour" type="button">
+              <span class="Select__value">Yellow</span>
+              <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Remove Pattern" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <button class="Button__button Button__secondary Button__small" type="button">Restore Defaults</button>
+        </div>
+        <div class="TodoSettingsPage__header">
+          <span>Filters</span>
+          <button class="Button__iconButton Button__is-small" aria-label="Add TODO Filter" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
           </button>
         </div>
-      </div>
-      <div>
-        <button class="Button__button Button__secondary Button__small" type="button">Restore Defaults</button>
-      </div>
-      <div class="TodoSettingsPage__header">
-        <span>Filters</span>
-        <button class="Button__iconButton Button__is-small" aria-label="Add TODO Filter" title="" type="button">
-          <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
-        </button>
-      </div>
-      <div class="TodoSettingsPage__list" aria-label="TODO filters" role="list">
-        <div class="TodoSettingsPage__empty">No TODO filters</div>
+        <div class="TodoSettingsPage__list" aria-label="TODO filters" role="list">
+          <div class="TodoSettingsPage__empty">No TODO filters</div>
+        </div>
       </div>
     </div>
   </div>

@@ -126,6 +126,10 @@
   background: transparent;
   border: 1.5px solid var(--danger);
 }
+.Overlays__bpDot[data-look="waiting"] {
+  background: transparent;
+  border: 1.5px dashed var(--danger);
+}
 .Overlays__bpDot[data-look="unverified"] {
   background: var(--fg-gutter);
 }
@@ -218,6 +222,9 @@
 }
 .Overlays__bpRow > svg {
   flex: none;
+}
+.Overlays__bpGrouped {
+  padding-left: 24px;
 }
 .Overlays__bpMissing :is(.Overlays__bpName, .Overlays__bpLine) {
   color: var(--fg-subtle);

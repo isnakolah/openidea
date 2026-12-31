@@ -19,119 +19,121 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="agents-SettingsPage__page Automations__settingsPage">
-      <p class="agents-SettingsPage__lead">
-        Agent Automations run recurring prompts on your local host or remote daemon without any cloud service. Turn on Keep automations running when OpenIDEA is closed if you also want schedules to run via a user login service when the app is closed.
-      </p>
-      <div class="Automations__schedulerStrip">
-        <div class="Automations__schedulerTop">
-          <div class="Automations__schedulerMeta">
-            <span class="Automations__statusDot"></span>
-            <span class="Automations__rowTitle">Local Host Scheduler</span>
-            <span class="Automations__tag">0 active schedules</span>
-            <span class="Automations__tag">OS login service idle</span>
-          </div>
-          <div class="Automations__rowActions">
-            <button class="Button__button Button__secondary Button__small" type="button">Open Automations</button>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="agents-SettingsPage__page Automations__settingsPage">
+        <p class="agents-SettingsPage__lead">
+          Agent Automations run recurring prompts on your local host or remote daemon without any cloud service. Turn on Keep automations running when OpenIDEA is closed if you also want schedules to run via a user login service when the app is closed.
+        </p>
+        <div class="Automations__schedulerStrip">
+          <div class="Automations__schedulerTop">
+            <div class="Automations__schedulerMeta">
+              <span class="Automations__statusDot"></span>
+              <span class="Automations__rowTitle">Local Host Scheduler</span>
+              <span class="Automations__tag">0 active schedules</span>
+              <span class="Automations__tag">OS login service idle</span>
+            </div>
+            <div class="Automations__rowActions">
+              <button class="Button__button Button__secondary Button__small" type="button">Open Automations</button>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="components-Form__formGroup Automations__alignedForm">
-        <section class="components-Form__section" aria-label="Background &amp; Reboot Survival">
-          <div class="components-Form__sectionTitle">
-            <span>Background &amp; Reboot Survival</span>
-            <span class="components-Form__sectionRule" aria-hidden="true"></span>
-          </div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+        <div class="components-Form__formGroup Automations__alignedForm">
+          <section class="components-Form__section" aria-label="Background &amp; Reboot Survival">
+            <div class="components-Form__sectionTitle">
+              <span>Background &amp; Reboot Survival</span>
+              <span class="components-Form__sectionRule" aria-hidden="true"></span>
+            </div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
                   </span>
-                </span>
-                <span class="Checkbox__label"><span>Keep local scheduler running in background when editor windows close</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">Keeps active local schedules running after the last window closes.</div>
-            </div>
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  <span class="Checkbox__label"><span>Keep local scheduler running in background when editor windows close</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">Keeps active local schedules running after the last window closes.</div>
+              </div>
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
                   </span>
-                </span>
-                <span class="Checkbox__label"><span>Keep remote daemon alive across disconnects while schedules are active</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">
-                Prevents openidea-server --daemon from exiting on idle timeout while remote schedules are enabled.
+                  <span class="Checkbox__label"><span>Keep remote daemon alive across disconnects while schedules are active</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">
+                  Prevents openidea-server --daemon from exiting on idle timeout while remote schedules are enabled.
+                </div>
               </div>
-            </div>
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                  <span class="Checkbox__box" aria-hidden="true"></span>
-                </span>
-                <span class="Checkbox__label"><span>Keep automations running when OpenIDEA is closed</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">
-                Registers a lightweight --scheduler user login service when enabled and at least one schedule is active, and unregisters it when turned off or when all schedules are paused or deleted.
-              </div>
-            </div>
-            <div class="components-Form__row">
-              <label class="components-Form__label"><span>Prevent system idle sleep while schedules are active</span></label>
-              <div class="components-Form__control">
-                <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Prevent system idle sleep while schedules are active" type="button">
-                  <span class="Select__value">While plugged into AC power</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section class="components-Form__section" aria-label="Execution &amp; Worktree Cleanup">
-          <div class="components-Form__sectionTitle">
-            <span>Execution &amp; Worktree Cleanup</span>
-            <span class="components-Form__sectionRule" aria-hidden="true"></span>
-          </div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="components-Form__row">
-              <label class="components-Form__label"><span>Default missed schedule policy</span></label>
-              <div class="components-Form__control">
-                <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Default missed schedule policy" type="button">
-                  <span class="Select__value">Run once on wake (coalesce missed ticks)</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </div>
-              <div class="components-Form__hint">Determines what happens when the machine wakes from sleep or boots after one or more missed cron ticks.</div>
-            </div>
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                    <span class="Checkbox__box" aria-hidden="true"></span>
                   </span>
-                </span>
-                <span class="Checkbox__label"><span>Auto-delete temporary worktrees when a run makes zero file changes</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">Preserves the full conversation transcript while reclaiming clean Git worktrees on disk.</div>
-            </div>
-            <div class="components-Form__row">
-              <label class="components-Form__label"><span>Maximum retained dirty worktrees per automation</span></label>
-              <div class="components-Form__control">
-                <span class="components-Form__number">
-                  <input class="Input__input Input__framed components-Form__numberInput" aria-label="Maximum retained dirty worktrees per automation" aria-valuemax="50" aria-valuemin="1" value="5">
-                </span>
+                  <span class="Checkbox__label"><span>Keep automations running when OpenIDEA is closed</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">
+                  Registers a lightweight --scheduler user login service when enabled and at least one schedule is active, and unregisters it when turned off or when all schedules are paused or deleted.
+                </div>
               </div>
-              <div class="components-Form__hint">Older completed worktrees with uncommitted or unmerged changes beyond this cap are pruned automatically.</div>
+              <div class="components-Form__row">
+                <label class="components-Form__label"><span>Prevent system idle sleep while schedules are active</span></label>
+                <div class="components-Form__control">
+                  <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Prevent system idle sleep while schedules are active" type="button">
+                    <span class="Select__value">While plugged into AC power</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+          <section class="components-Form__section" aria-label="Execution &amp; Worktree Cleanup">
+            <div class="components-Form__sectionTitle">
+              <span>Execution &amp; Worktree Cleanup</span>
+              <span class="components-Form__sectionRule" aria-hidden="true"></span>
+            </div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="components-Form__row">
+                <label class="components-Form__label"><span>Default missed schedule policy</span></label>
+                <div class="components-Form__control">
+                  <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Default missed schedule policy" type="button">
+                    <span class="Select__value">Run once on wake (coalesce missed ticks)</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </div>
+                <div class="components-Form__hint">Determines what happens when the machine wakes from sleep or boots after one or more missed cron ticks.</div>
+              </div>
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
+                  </span>
+                  <span class="Checkbox__label"><span>Auto-delete temporary worktrees when a run makes zero file changes</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">Preserves the full conversation transcript while reclaiming clean Git worktrees on disk.</div>
+              </div>
+              <div class="components-Form__row">
+                <label class="components-Form__label"><span>Maximum retained dirty worktrees per automation</span></label>
+                <div class="components-Form__control">
+                  <span class="components-Form__number">
+                    <input class="Input__input Input__framed components-Form__numberInput" aria-label="Maximum retained dirty worktrees per automation" aria-valuemax="50" aria-valuemin="1" value="5">
+                  </span>
+                </div>
+                <div class="components-Form__hint">Older completed worktrees with uncommitted or unmerged changes beyond this cap are pruned automatically.</div>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </div>

@@ -1,0 +1,187 @@
+/* src/features/viewers/markdown/MarkdownProse.module.css */
+.MarkdownProse__prose {
+  font-family: var(--font-ui);
+  font-size: calc(var(--markdown-preview-font-size, 14px) + var(--markdown-font-zoom, 0px));
+  line-height: 1.6;
+  color: var(--fg-editor, var(--fg));
+  overflow-wrap: break-word;
+}
+.MarkdownProse__prose h1, .MarkdownProse__prose h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-strong);
+}
+.MarkdownProse__prose h1, .MarkdownProse__prose h2, .MarkdownProse__prose h3, .MarkdownProse__prose h4, .MarkdownProse__prose h5, .MarkdownProse__prose h6 {
+  margin: 1.2em 0 0.6em;
+  color: var(--fg-editor, var(--fg-strong));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.MarkdownProse__prose h1 {
+  font-size: 1.9em;
+}
+.MarkdownProse__prose h2 {
+  font-size: 1.5em;
+}
+.MarkdownProse__prose h3 {
+  font-size: 1.25em;
+}
+.MarkdownProse__prose h4 {
+  font-size: 1em;
+}
+.MarkdownProse__prose h5 {
+  font-size: 0.83em;
+}
+.MarkdownProse__prose h6 {
+  font-size: 0.67em;
+}
+.MarkdownProse__prose strong {
+  font-weight: 700;
+}
+.MarkdownProse__prose p, .MarkdownProse__prose ul, .MarkdownProse__prose ol, .MarkdownProse__prose blockquote, .MarkdownProse__prose pre, .MarkdownProse__prose table {
+  margin: 0 0 1em;
+}
+.MarkdownProse__prose a {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.MarkdownProse__prose a:hover, .MarkdownProse__prose a[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.MarkdownProse__prose code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline, var(--bg-elev));
+}
+.MarkdownProse__prose pre {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-editor-inline, var(--bg-elev));
+  overflow: auto;
+  line-height: 1.45;
+}
+.MarkdownProse__prose pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.93em;
+}
+.MarkdownProse__prose blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-editor, var(--fg-secondary));
+  opacity: 0.8;
+}
+.MarkdownProse__prose table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper):has(> table[data-col-balanced]), .MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper):has(> table[data-col-resized]) {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 1em;
+}
+.MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper) > table[data-col-balanced]:last-child, .MarkdownProse__prose :is([data-line], [data-table-scroll], .tableWrapper) > table[data-col-resized]:last-child {
+  margin-bottom: 0;
+}
+.MarkdownProse__prose table[data-col-balanced] {
+  display: table;
+  width: 100%;
+  table-layout: auto;
+}
+.MarkdownProse__prose table[data-col-balanced] col[data-md-auto-col] {
+  width: var(--md-auto-col-width);
+}
+.MarkdownProse__prose table[data-col-resized="fill"] {
+  display: table;
+  width: 100%;
+  max-width: none;
+  min-width: var(--md-table-min-width, 0px);
+  table-layout: fixed;
+}
+.MarkdownProse__prose table[data-col-resized="px"] {
+  display: table;
+  width: var(--md-table-width);
+  max-width: none;
+  table-layout: fixed;
+}
+.MarkdownProse__prose table[data-col-resized] col[data-md-col] {
+  width: var(--md-col-width) !important;
+}
+.MarkdownProse__prose th, .MarkdownProse__prose td {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.MarkdownProse__prose table[data-col-resized] :is(th, td) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.MarkdownProse__prose table[data-col-resized] :is(th, td) [data-md-nowrap] {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.MarkdownProse__prose th {
+  font-weight: 700;
+  background: var(--bg-editor-inline, var(--bg-elev));
+}
+.MarkdownProse__prose th code, .MarkdownProse__prose td code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.MarkdownProse__prose :is(th, td) [data-md-nowrap] {
+  white-space: nowrap;
+}
+.MarkdownProse__prose :is(th, td) [data-md-breakable] {
+  overflow-wrap: anywhere;
+}
+.MarkdownProse__prose :is(th, td):has([data-md-breakable]) {
+  min-width: 12ch;
+}
+.MarkdownProse__tableColHandle {
+  position: absolute;
+  width: 11px;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.MarkdownProse__tableColHandle[data-active="false"] {
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.MarkdownProse__tableColHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.MarkdownProse__tableColHandle[data-dragging="true"]::after, .MarkdownProse__tableColHandle:focus::after, .MarkdownProse__tableColHandle[data-shown~="focus"]::after, .MarkdownProse__tableColHandle:focus-visible::after, .MarkdownProse__tableColHandle[data-shown~="focus-visible"]::after {
+  background: var(--accent);
+}
+.MarkdownProse__tableColHandle:focus-visible::after, .MarkdownProse__tableColHandle[data-shown~="focus-visible"]::after {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.MarkdownProse__tableColHandle:focus-visible, .MarkdownProse__tableColHandle[data-shown~="focus-visible"] {
+  outline: none;
+}
+.MarkdownProse__prose hr {
+  border: none;
+  border-top: 1px solid var(--border-strong);
+  margin: 1.5em 0;
+}

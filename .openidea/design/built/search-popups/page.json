@@ -12,7 +12,7 @@
       "height": 76,
       "states": [
         { "id": "usual", "title": "Usual" },
-        { "id": "found", "title": "With results", "height": 402 },
+        { "id": "found", "title": "With results", "height": 450 },
         { "id": "nothing", "title": "Nothing found", "height": 148 }
       ]
     },

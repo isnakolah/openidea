@@ -49,7 +49,13 @@
   background: var(--bar-group-divider);
   transition: opacity var(--dur-fast) var(--ease);
 }
-.ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])), .ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is([data-shown~="hover"], :has(> button[data-shown~="hover"]), [aria-expanded="true"])), :is(button:hover, button[aria-expanded="true"], *:has(> button:hover)) + .ToolbarGroup__divider, :is(button[data-shown~="hover"], button[aria-expanded="true"], *:has(> button[data-shown~="hover"])) + .ToolbarGroup__divider {
+.ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])), .ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is([data-shown~="hover"], :has(> button[data-shown~="hover"]), [aria-expanded="true"])) {
+  opacity: 0;
+}
+:is(button:hover, button[aria-expanded="true"]) + .ToolbarGroup__divider, :is(button[data-shown~="hover"], button[aria-expanded="true"]) + .ToolbarGroup__divider {
+  opacity: 0;
+}
+*:has(> button:hover) + .ToolbarGroup__divider, *:has(> button[data-shown~="hover"]) + .ToolbarGroup__divider {
   opacity: 0;
 }
 :root[data-compact] .ToolbarGroup__chevron {

@@ -39,15 +39,90 @@
   -webkit-user-select: text;
   cursor: text;
 }
-.PythonConsole__input {
+.PythonConsole__link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.PythonConsole__link:hover, .PythonConsole__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
+}
+.PythonConsole__inputWrap {
+  position: relative;
   flex: none;
-  resize: none;
+  background: var(--bg-editor);
+}
+.PythonConsole__input, .PythonConsole__inputLayer {
+  box-sizing: border-box;
+  margin: 0;
   border: 0;
   border-top: 1px solid var(--border);
   padding: var(--space-1) var(--space-2);
-  background: var(--bg-editor);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.PythonConsole__input {
+  position: relative;
+  display: block;
+  width: 100%;
+  resize: none;
+  background: transparent;
   color: var(--fg-editor);
   outline: none;
+}
+.PythonConsole__inputHighlighted {
+  color: transparent;
+  caret-color: var(--fg-editor);
+}
+.PythonConsole__inputHighlighted::selection {
+  background: var(--bg-editor-selection);
+  color: var(--fg-editor);
+}
+.PythonConsole__inputLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--fg-editor);
+}
+.PythonConsole__inputLayer::after {
+  content: "\200B";
+  white-space: pre-wrap;
+}
+.PythonConsole__completionPopup {
+  padding: 6px 0;
+  min-width: 200px;
+  max-width: 520px;
+}
+.PythonConsole__completionList {
+  max-height: calc(12 * var(--h-list-row));
+  overflow-y: auto;
+}
+.PythonConsole__completionItem {
+  display: flex;
+  align-items: center;
+  height: var(--h-list-row);
+  margin: 0 6px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-selection, 5px);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  cursor: default;
+}
+.PythonConsole__completionActive {
+  background: var(--bg-tree-selected);
+}
+.PythonConsole__completionLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .PythonConsole__variables {
   overflow: auto;

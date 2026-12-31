@@ -23,182 +23,184 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="McpServers__ideServerWrap">
-      <div class="Pages__options">
-        <div class="components-Form__formGroup Pages__alignedFields">
-          <section class="components-Form__section">
-            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody components-Form__untitled">
-              <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
-                  <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                    <span class="Checkbox__box" aria-hidden="true"></span>
-                  </span>
-                  <span class="Checkbox__label"><span>Enable MCP server</span></span>
-                </label>
-                <div class="components-Form__hint components-Form__toggleHint">Agents can read, edit and run the projects open in OpenIDEA.</div>
-              </div>
-              <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
-                  <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                    <span class="Checkbox__box" aria-hidden="true"></span>
-                  </span>
-                  <span class="Checkbox__label"><span>Run tools without confirmation</span></span>
-                </label>
-                <div class="components-Form__hint components-Form__toggleHint">For unattended agents. Only the IDE settings can turn this on, not a project.</div>
-              </div>
-            </div>
-          </section>
-          <section class="components-Form__section" aria-label="Tool Exposure">
-            <div class="components-Form__sectionTitle"><span>Tool Exposure</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-              <div class="components-Form__row">
-                <label class="components-Form__label"><span>Tool profile</span></label>
-                <div class="components-Form__control">
-                  <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Tool profile" type="button">
-                    <span class="Select__value">All tools</span>
-                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                  </button>
-                </div>
-                <div class="components-Form__hint">
-                  IDE-exclusive hides file, text-search, shell, and Git tools that duplicate an agent's built-in CLI tools while keeping LSP navigation, diagnostics, refactoring, editors, and debugging.
-                </div>
-              </div>
-              <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
-                  <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                    <span class="Checkbox__box" aria-hidden="true"></span>
-                  </span>
-                  <span class="Checkbox__label"><span>Hide tools for unused project features</span></span>
-                </label>
-                <div class="components-Form__hint components-Form__toggleHint">
-                  Omits Database, Dev Containers, HTTP Client, and Plugin view tools from tools/list when the project has no matching configuration or files.
-                </div>
-              </div>
-            </div>
-          </section>
-          <section class="components-Form__section" aria-label="Connection">
-            <div class="components-Form__sectionTitle"><span>Connection</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-              <div class="components-Form__row">
-                <label class="components-Form__label"><span>Listen address</span></label>
-                <div class="components-Form__control">
-                  <input class="Input__input Input__framed components-Form__text" placeholder="127.0.0.1" value="127.0.0.1">
-                </div>
-                <div class="components-Form__hint">127.0.0.1 is this computer only. Use 0.0.0.0 or a LAN address to let other computers connect.</div>
-              </div>
-              <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
-                  <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="McpServers__ideServerWrap">
+        <div class="Pages__options">
+          <div class="components-Form__formGroup Pages__alignedFields">
+            <section class="components-Form__section">
+              <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody components-Form__untitled">
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
                     </span>
-                  </span>
-                  <span class="Checkbox__label"><span>Use a fixed port</span></span>
-                </label>
-                <div class="components-Form__hint components-Form__toggleHint">Keeps HTTP clients working after a restart. Falls back to a free port when it's taken.</div>
+                    <span class="Checkbox__label"><span>Enable MCP server</span></span>
+                  </label>
+                  <div class="components-Form__hint components-Form__toggleHint">Agents can read, edit and run the projects open in OpenIDEA.</div>
+                </div>
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label"><span>Run tools without confirmation</span></span>
+                  </label>
+                  <div class="components-Form__hint components-Form__toggleHint">For unattended agents. Only the IDE settings can turn this on, not a project.</div>
+                </div>
               </div>
-              <div class="components-Form__formGroup components-Form__indented">
+            </section>
+            <section class="components-Form__section" aria-label="Tool Exposure">
+              <div class="components-Form__sectionTitle"><span>Tool Exposure</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+              <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
                 <div class="components-Form__row">
-                  <label class="components-Form__label"><span>Port</span></label>
+                  <label class="components-Form__label"><span>Tool profile</span></label>
+                  <div class="components-Form__control">
+                    <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Tool profile" type="button">
+                      <span class="Select__value">All tools</span>
+                      <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    </button>
+                  </div>
+                  <div class="components-Form__hint">
+                    IDE-exclusive hides file, text-search, shell, and Git tools that duplicate an agent's built-in CLI tools while keeping LSP navigation, diagnostics, refactoring, editors, and debugging.
+                  </div>
+                </div>
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label"><span>Hide tools for unused project features</span></span>
+                  </label>
+                  <div class="components-Form__hint components-Form__toggleHint">
+                    Omits Database, Dev Containers, HTTP Client, and Plugin view tools from tools/list when the project has no matching configuration or files.
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="components-Form__section" aria-label="Connection">
+              <div class="components-Form__sectionTitle"><span>Connection</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+              <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+                <div class="components-Form__row">
+                  <label class="components-Form__label"><span>Listen address</span></label>
+                  <div class="components-Form__control">
+                    <input class="Input__input Input__framed components-Form__text" placeholder="127.0.0.1" value="127.0.0.1">
+                  </div>
+                  <div class="components-Form__hint">127.0.0.1 is this computer only. Use 0.0.0.0 or a LAN address to let other computers connect.</div>
+                </div>
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                    <span class="Checkbox__label"><span>Use a fixed port</span></span>
+                  </label>
+                  <div class="components-Form__hint components-Form__toggleHint">Keeps HTTP clients working after a restart. Falls back to a free port when it's taken.</div>
+                </div>
+                <div class="components-Form__formGroup components-Form__indented">
+                  <div class="components-Form__row">
+                    <label class="components-Form__label"><span>Port</span></label>
+                    <div class="components-Form__control">
+                      <span class="components-Form__number">
+                        <input class="Input__input Input__framed components-Form__numberInput" aria-label="Port" aria-valuemax="65535" aria-valuemin="1" value="26371">
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label"><span>Keep the token</span></span>
+                  </label>
+                  <div class="components-Form__hint components-Form__toggleHint">Off: a new token in every run.</div>
+                </div>
+              </div>
+            </section>
+            <section class="components-Form__section" aria-label="Agent Tabs">
+              <div class="components-Form__sectionTitle"><span>Agent Tabs</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+              <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+                <div class="components-Form__row">
+                  <label class="components-Form__label"><span>Finished tabs to show</span></label>
                   <div class="components-Form__control">
                     <span class="components-Form__number">
-                      <input class="Input__input Input__framed components-Form__numberInput" aria-label="Port" aria-valuemax="65535" aria-valuemin="1" value="26371">
+                      <input class="Input__input Input__framed components-Form__numberInput" aria-label="Finished tabs to show" aria-valuemax="1000" aria-valuemin="0" value="1">
+                    </span>
+                  </div>
+                  <div class="components-Form__hint">Older finished _agent_ tabs in the Run tool window move to the archive.</div>
+                </div>
+                <div class="components-Form__row">
+                  <label class="components-Form__label"><span>Archived tabs to keep</span></label>
+                  <div class="components-Form__control">
+                    <span class="components-Form__number">
+                      <input class="Input__input Input__framed components-Form__numberInput" aria-label="Archived tabs to keep" aria-valuemax="100000" aria-valuemin="0" value="999">
                     </span>
                   </div>
                 </div>
               </div>
-              <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
-                  <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                    <span class="Checkbox__box" aria-hidden="true"></span>
-                  </span>
-                  <span class="Checkbox__label"><span>Keep the token</span></span>
-                </label>
-                <div class="components-Form__hint components-Form__toggleHint">Off: a new token in every run.</div>
-              </div>
-            </div>
-          </section>
-          <section class="components-Form__section" aria-label="Agent Tabs">
-            <div class="components-Form__sectionTitle"><span>Agent Tabs</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-              <div class="components-Form__row">
-                <label class="components-Form__label"><span>Finished tabs to show</span></label>
-                <div class="components-Form__control">
-                  <span class="components-Form__number">
-                    <input class="Input__input Input__framed components-Form__numberInput" aria-label="Finished tabs to show" aria-valuemax="1000" aria-valuemin="0" value="1">
-                  </span>
-                </div>
-                <div class="components-Form__hint">Older finished _agent_ tabs in the Run tool window move to the archive.</div>
-              </div>
-              <div class="components-Form__row">
-                <label class="components-Form__label"><span>Archived tabs to keep</span></label>
-                <div class="components-Form__control">
-                  <span class="components-Form__number">
-                    <input class="Input__input Input__framed components-Form__numberInput" aria-label="Archived tabs to keep" aria-valuemax="100000" aria-valuemin="0" value="999">
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section class="components-Form__section" aria-label="Background Projects">
-            <div class="components-Form__sectionTitle"><span>Background Projects</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-              <div class="components-Form__row">
-                <label class="components-Form__label"><span>Serve without a window</span></label>
-                <div class="components-Form__control">
-                  <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Serve without a window" type="button">
-                    <span class="Select__value">Off</span>
-                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                  </button>
-                </div>
-                <div class="components-Form__hint">
-                  A folder opens on the first tool call inside it and unloads when idle. Trusted projects also serves trusted projects and locations. Untrusted folders get read-only tools.
-                </div>
-              </div>
-              <div class="components-Form__row components-Form__stacked components-Form__disabled">
-                <label class="components-Form__label"><span>Folders</span></label>
-                <div class="components-Form__control">
-                  <div class="McpServer__folders McpServer__off" inert="">
-                    <div style="flex:none;height:148px;list-style:none"></div>
+            </section>
+            <section class="components-Form__section" aria-label="Background Projects">
+              <div class="components-Form__sectionTitle"><span>Background Projects</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+              <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+                <div class="components-Form__row">
+                  <label class="components-Form__label"><span>Serve without a window</span></label>
+                  <div class="components-Form__control">
+                    <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Serve without a window" type="button">
+                      <span class="Select__value">Off</span>
+                      <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    </button>
+                  </div>
+                  <div class="components-Form__hint">
+                    A folder opens on the first tool call inside it and unloads when idle. Trusted projects also serves trusted projects and locations. Untrusted folders get read-only tools.
                   </div>
                 </div>
-                <div class="components-Form__hint">Served without a window.</div>
-              </div>
-              <div class="components-Form__row components-Form__disabled">
-                <label class="components-Form__label"><span>Unload after</span></label>
-                <div class="components-Form__control">
-                  <span class="components-Form__number">
-                    <input class="Input__input Input__framed components-Form__numberInput" aria-label="Unload after" aria-valuemax="1440" aria-valuemin="0" disabled="" value="30">
-                    <span class="components-Form__unit">min</span>
-                  </span>
+                <div class="components-Form__row components-Form__stacked components-Form__disabled">
+                  <label class="components-Form__label"><span>Folders</span></label>
+                  <div class="components-Form__control">
+                    <div class="McpServer__folders McpServer__off" inert="">
+                      <div style="flex:none;height:148px;list-style:none"></div>
+                    </div>
+                  </div>
+                  <div class="components-Form__hint">Served without a window.</div>
                 </div>
-                <div class="components-Form__hint">0 never unloads.</div>
-              </div>
-              <div class="components-Form__row components-Form__disabled">
-                <label class="components-Form__label"><span>Project limit</span></label>
-                <div class="components-Form__control">
-                  <span class="components-Form__number">
-                    <input class="Input__input Input__framed components-Form__numberInput" aria-label="Project limit" aria-valuemax="32" aria-valuemin="1" disabled="" value="8">
-                  </span>
+                <div class="components-Form__row components-Form__disabled">
+                  <label class="components-Form__label"><span>Unload after</span></label>
+                  <div class="components-Form__control">
+                    <span class="components-Form__number">
+                      <input class="Input__input Input__framed components-Form__numberInput" aria-label="Unload after" aria-valuemax="1440" aria-valuemin="0" disabled="" value="30">
+                      <span class="components-Form__unit">min</span>
+                    </span>
+                  </div>
+                  <div class="components-Form__hint">0 never unloads.</div>
                 </div>
-                <div class="components-Form__hint">At the limit, the longest idle project unloads.</div>
+                <div class="components-Form__row components-Form__disabled">
+                  <label class="components-Form__label"><span>Project limit</span></label>
+                  <div class="components-Form__control">
+                    <span class="components-Form__number">
+                      <input class="Input__input Input__framed components-Form__numberInput" aria-label="Project limit" aria-valuemax="32" aria-valuemin="1" disabled="" value="8">
+                    </span>
+                  </div>
+                  <div class="components-Form__hint">At the limit, the longest idle project unloads.</div>
+                </div>
+                <div class="components-Form__row components-Form__stacked">
+                  <label class="components-Form__label"><span>Open now</span></label>
+                  <div class="components-Form__control"><span class="McpServer__status">The MCP server is off</span></div>
+                  <div class="components-Form__hint">Unloading takes effect at once; the next tool call loads the project again.</div>
+                </div>
               </div>
-              <div class="components-Form__row components-Form__stacked">
-                <label class="components-Form__label"><span>Open now</span></label>
-                <div class="components-Form__control"><span class="McpServer__status">The MCP server is off</span></div>
-                <div class="components-Form__hint">Unloading takes effect at once; the next tool call loads the project again.</div>
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
+        <div style="flex:none;height:103px;list-style:none"></div>
       </div>
-      <div style="flex:none;height:103px;list-style:none"></div>
     </div>
   </div>
 </div>

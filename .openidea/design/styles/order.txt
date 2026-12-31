@@ -70,7 +70,6 @@ Workbench
 trust
 ConfirmDialog
 Dependencies
-ProjectModel
 Unity
 RunAnything
 Profiler
@@ -88,12 +87,10 @@ ChangeLimitsDialog
 Pane
 RemoteDev
 ServerMismatchBanner
-RemoteResources
 app
 Termination
 WindowDialogFrame
 newProject
-WorkspaceDialog
 OutputConsole
 BuildTools
 PomNavigation
@@ -102,7 +99,6 @@ RoleFace
 Browser
 deployment-Deployment
 Ssh
-ActionList
 Vim
 WhatsNew
 GraphQL
@@ -112,19 +108,9 @@ textDrag
 Popups
 HoverCard
 format
-SafeDeleteUsages
-ChangeSignatureDialog
-HierarchyDialog
-ExtractInterfaceDialog
 LineMarkers
 DialogFieldset
-MemberChooserDialog
-PythonCreateTestDialog
-Emmet
 Chooser
-NewFileDialog
-ResourceBundleDialog
-SaveFileTemplateDialog
 view-EditorArea
 find-parts
 BookmarkPopups
@@ -133,7 +119,6 @@ ProblemsView
 UsageAccessFilter
 UsagesView
 FindUsagesDialog
-UsagesPopup
 HierarchyView
 ServerStatus
 ColorPicker
@@ -162,19 +147,17 @@ bookmarks
 components-Form
 Services
 PresentationAssistant
-OverrideFileTypePopup
+LanguagePopup
 Behavior
 Sdk
 HoverActions
 PluginsPage
 ColorInput
 PluginSettings
-ServicePane
 PluginView
 decorationHover
 decorations
 remoteAsk
-ContentMarkdown
 views-dialog
 overlay
 caretEffect
@@ -183,7 +166,6 @@ runConfigForm
 ChangeReview
 webTabEditor
 cloneSource
-DjangoTemplates
 Viewers
 Markdown
 Reading
@@ -200,7 +182,6 @@ Source
 ui-Parts
 Debug
 Upkeep
-Panel
 EditLoop
 ui-Form
 Values
@@ -226,7 +207,6 @@ CommitMessageDialog
 ResetDialog
 TagDialog
 BranchSync
-SyncCommitsPopup
 BranchWidget
 ConflictsDialog
 diffBands
@@ -236,7 +216,6 @@ svn
 svnCheckout
 clone
 workbench-review-review
-HunkPopup
 MergeRebaseWidget
 svnToolWindow
 ChangesToPush
@@ -254,6 +233,7 @@ records
 limits
 LimitsTable
 Usage
+ui-Panel
 deleteTasksDialog
 AgentRowBody
 place-AgentList
@@ -275,6 +255,7 @@ RecipientChoice
 Stream
 Talk
 SelectionButton
+review-Panel
 InlineAsk
 AskBox
 Brought
@@ -443,6 +424,7 @@ Book
 Filling
 design-Comments
 Canvas
+CodePreview
 Design
 Differences
 ReplaceAllConfirmation
@@ -459,7 +441,6 @@ reposSheet
 statuses
 kindsTwo
 SortCommit
-Worktrees
 PathFilterDialog
 Reviews
 Screenshots
@@ -490,8 +471,11 @@ PatchView
 proof
 sheet
 Terminal
+CompletionPopup
 Cli
 lib-xterm-xterm
 xtermInput
+TableSpeedSearch
+MarkdownProse
 OwnConversation
 earlier

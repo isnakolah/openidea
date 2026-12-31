@@ -30,6 +30,9 @@
   line-height: 1.55;
   white-space: pre;
 }
+.StackTrace__option {
+  flex: none;
+}
 .StackTrace__text:focus, .StackTrace__text[data-shown~="focus"] {
   outline: none;
   border-color: var(--focus-ring);

@@ -36,23 +36,35 @@
                   <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘R" aria-label="Reload Page" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
                   </button>
-                  <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘F" aria-label="Search" aria-pressed="false" tabindex="0" title="" type="button">
-                    <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                  <span class="Database__autoRefresh">
+                    <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="Auto-Refresh" tabindex="0" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="clock" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </span>
+                  <button class="Button__iconButton Button__is-normal Database__cancelStatements" aria-keyshortcuts="⌘F2" aria-label="Cancel Running Statements" disabled="" title="" type="button">
+                    <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
                   </button>
-                  <button class="Button__button Button__ghost Button__small" title="Show DDL" type="button">DDL</button>
                   <span class="Database__toolbarSeparator"></span>
                   <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘N" aria-label="Add Row" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
                   </button>
-                  <button class="Button__iconButton Button__is-normal" aria-label="Delete Rows" disabled="" title="" type="button">
+                  <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘⌫" aria-label="Delete Rows" disabled="" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
                   </button>
                   <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌥⌘Z" aria-label="Revert" disabled="" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="revert" aria-hidden="true" height="16" width="16"></svg>
                   </button>
+                  <button class="Button__iconButton Button__is-normal" aria-label="Preview Pending Changes" disabled="" title="" type="button">
+                    <svg class="icons__icon" data-icon="db-preview-changes" aria-hidden="true" height="16" width="16"></svg>
+                  </button>
                   <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘↵" aria-label="Submit" disabled="" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="16" width="16"></svg>
                   </button>
+                  <span class="Database__toolbarSeparator"></span>
+                  <button class="Button__iconButton Button__is-normal" aria-keyshortcuts="⌘F" aria-label="Search" aria-pressed="false" title="" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                  </button>
+                  <button class="Button__button Button__ghost Button__small" title="Show DDL" type="button">DDL</button>
                   <span class="Database__spacer"></span>
                   <button class="Select__trigger Select__ghost" aria-expanded="false" aria-haspopup="listbox" aria-label="Data extractor" type="button">
                     <span class="Select__value">CSV</span>
@@ -62,7 +74,7 @@
                     <svg class="icons__icon icons__mono" data-icon="export" aria-hidden="true" height="16" width="16"></svg>
                   </button>
                   <button class="Button__iconButton Button__is-normal" aria-label="Import Data from File…" title="" type="button">
-                    <svg class="icons__icon icons__mono" data-icon="import" aria-hidden="true" height="16" width="16"></svg>
+                    <svg class="icons__icon icons__mono" data-icon="general-import" aria-hidden="true" height="16" width="16"></svg>
                   </button>
                   <button class="Button__iconButton Button__is-normal" aria-label="Show Record / Value / Aggregates" aria-pressed="false" title="" type="button">
                     <svg class="icons__icon icons__mono" data-icon="split" aria-hidden="true" height="16" width="16"></svg>
@@ -73,26 +85,24 @@
                 </div>
                 <div class="Database__filterBar">
                   <label class="Database__filterField">
-                    <svg class="icons__icon icons__mono" data-icon="filter" aria-hidden="true" height="14" width="14"></svg>
+                    <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="listbox" aria-label="Filter History" aria-pressed="false" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="db-filter-dropdown" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
                     <span aria-hidden="true">WHERE</span>
                     <div class="Database__sqlInputWrap">
                       <div class="Database__sqlHighlight" aria-hidden="true" data-keep=""></div>
                       <input class="Input__input Input__bare Input__mono" aria-label="WHERE filter">
                     </div>
-                    <button class="Button__iconButton Button__is-small" aria-label="Filter History" aria-pressed="false" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="search-history" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
                   </label>
                   <label class="Database__filterField">
-                    <svg class="icons__icon icons__mono" data-icon="db-sort" aria-hidden="true" height="14" width="14"></svg>
+                    <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="listbox" aria-label="Order by History" aria-pressed="false" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="db-sort-dropdown" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
                     <span aria-hidden="true">ORDER BY</span>
                     <div class="Database__sqlInputWrap">
                       <div class="Database__sqlHighlight" aria-hidden="true" data-keep=""></div>
                       <input class="Input__input Input__bare Input__mono" aria-label="ORDER BY">
                     </div>
-                    <button class="Button__iconButton Button__is-small" aria-label="Order by History" aria-pressed="false" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="search-history" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
                   </label>
                 </div>
                 <div class="Database__fill">

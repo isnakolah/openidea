@@ -19,101 +19,103 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="LogSettingsPage__page">
-      <section>
-        <h2 class="LogSettingsPage__heading">View Options</h2>
-        <div class="LogSettingsPage__options">
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="LogSettingsPage__page">
+        <section>
+          <h2 class="LogSettingsPage__heading">View Options</h2>
+          <div class="LogSettingsPage__options">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
               </span>
-            </span>
-            <span class="Checkbox__label">Show only the first reference</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">Show tag names</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">Show commit time rather than author time</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">Show references on the left</span>
-          </label>
-        </div>
-      </section>
-      <section>
-        <h2 class="LogSettingsPage__heading">Branches pane</h2>
-        <div class="LogSettingsPage__options">
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">Update branch filter on single click</span>
-          </label>
-        </div>
-      </section>
-      <section>
-        <h2 class="LogSettingsPage__heading">Visible columns</h2>
-        <div class="LogSettingsPage__options">
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              <span class="Checkbox__label">Show only the first reference</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
               </span>
-            </span>
-            <span class="Checkbox__label">Author</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">Hash</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              <span class="Checkbox__label">Show tag names</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
               </span>
-            </span>
-            <span class="Checkbox__label">Revision</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              <span class="Checkbox__label">Show commit time rather than author time</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
               </span>
-            </span>
-            <span class="Checkbox__label">Date</span>
-          </label>
-          <label class="Checkbox__row">
-            <span class="Checkbox__boxWrap">
-              <input class="Checkbox__native" aria-checked="false" type="checkbox">
-              <span class="Checkbox__box" aria-hidden="true"></span>
-            </span>
-            <span class="Checkbox__label">GitHub Commit Checks</span>
-          </label>
-        </div>
-      </section>
+              <span class="Checkbox__label">Show references on the left</span>
+            </label>
+          </div>
+        </section>
+        <section>
+          <h2 class="LogSettingsPage__heading">Branches pane</h2>
+          <div class="LogSettingsPage__options">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label">Update branch filter on single click</span>
+            </label>
+          </div>
+        </section>
+        <section>
+          <h2 class="LogSettingsPage__heading">Visible columns</h2>
+          <div class="LogSettingsPage__options">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+              <span class="Checkbox__label">Author</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label">Hash</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+              <span class="Checkbox__label">Revision</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+              <span class="Checkbox__label">Date</span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label">GitHub Commit Checks</span>
+            </label>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </div>

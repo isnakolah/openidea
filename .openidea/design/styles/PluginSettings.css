@@ -8,6 +8,15 @@
 .PluginSettings__field {
   gap: var(--space-1);
 }
+.PluginSettings__pathRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.PluginSettings__pathRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .PluginSettings__fieldFocused {
   background: color-mix(in srgb, var(--bg-selected) 35%, transparent);
   box-shadow: 0 0 0 1px var(--focus-ring);
@@ -38,10 +47,30 @@
 .PluginSettings__scroll input {
   min-width: 100px;
 }
-.PluginSettings__buttons {
+.PluginSettings__actionRow, .PluginSettings__buttons {
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;
+}
+.PluginSettings__actionRow {
+  align-items: flex-start;
+}
+.PluginSettings__actionInput {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.PluginSettings__pageAction {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.PluginSettings__pageAction > button {
+  max-width: 100%;
+  min-height: var(--h-button);
+  height: auto;
+  white-space: normal;
+  padding-block: var(--space-1);
 }
 .PluginSettings__error {
   color: var(--danger);

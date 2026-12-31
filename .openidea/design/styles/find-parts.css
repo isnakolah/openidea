@@ -32,43 +32,6 @@
   line-height: var(--openidea-editor-line-height, var(--lh-code));
   color: var(--fg-editor, var(--fg));
 }
-.find-parts__previewEditor {
-  position: absolute;
-  inset: 0;
-}
-.find-parts__previewFinding {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.find-parts__previewFinding > .find-parts__previewEditor {
-  position: relative;
-  inset: auto;
-  flex: 1;
-  min-height: 0;
-}
-.find-parts__previewFind {
-  flex: none;
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: normal;
-  line-height: normal;
-  color: var(--fg);
-}
-.find-parts__previewHidden {
-  visibility: hidden;
-}
-.find-parts__previewEmpty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-app);
-  color: var(--fg-faint);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-}
 .find-parts__pre {
   margin: 0;
   padding: 4px 0;

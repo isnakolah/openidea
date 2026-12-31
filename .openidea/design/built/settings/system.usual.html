@@ -19,190 +19,192 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="Pages__options">
-      <section class="components-Form__section">
-        <div class="components-Form__formGroup components-Form__sectionBody components-Form__untitled">
-          <div class="components-Form__row components-Form__toggleRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                </span>
-              </span>
-              <span class="Checkbox__label"><span>Confirm before exiting the IDE</span></span>
-            </label>
-          </div>
-          <div class="components-Form__row">
-            <label class="components-Form__label"><span>Keep the computer awake</span></label>
-            <div class="components-Form__control">
-              <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Keep the computer awake" type="button">
-                <span class="Select__value">Never</span>
-                <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-              </button>
-            </div>
-            <div class="components-Form__hint">The display may still turn off. Closing the lid puts the computer to sleep, unless the option below is on.</div>
-          </div>
-          <div class="components-Form__formGroup components-Form__indented">
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="Pages__options">
+        <section class="components-Form__section">
+          <div class="components-Form__formGroup components-Form__sectionBody components-Form__untitled">
             <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row Checkbox__disabled">
+              <label class="Checkbox__row">
                 <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="false" disabled="" type="checkbox">
-                  <span class="Checkbox__box" aria-hidden="true"></span>
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
                 </span>
-                <span class="Checkbox__label"><span>Also with the lid closed</span></span>
+                <span class="Checkbox__label"><span>Confirm before exiting the IDE</span></span>
               </label>
-              <div class="components-Form__hint components-Form__toggleHint">
-                Asks for your password once. On battery it stops at 20%. Do not carry the computer in a bag while this is on: it can get hot.
-              </div>
             </div>
-          </div>
-        </div>
-      </section>
-      <section class="components-Form__section" aria-label="Project">
-        <div class="components-Form__sectionTitle"><span>Project</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-        <div class="components-Form__formGroup components-Form__sectionBody">
-          <div class="components-Form__row components-Form__toggleRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                </span>
-              </span>
-              <span class="Checkbox__label"><span>Reopen projects on startup</span></span>
-            </label>
-          </div>
-          <div class="Behavior__fontRow">
-            <span>Keep recent projects</span>
-            <span class="Behavior__idleDuration">
-              <span class="components-Form__number">
-                <input class="Input__input Input__framed components-Form__numberInput" aria-label="Recent projects limit" aria-valuemax="200" aria-valuemin="0" value="0">
-              </span>
-              <span>0 = the default of 30</span>
-            </span>
-          </div>
-          <div class="components-Form__row">
-            <label class="components-Form__label"><span>Open project in</span></label>
-            <div class="components-Form__control">
-              <div class="Behavior__radios" aria-label="Open project in" role="radiogroup">
-                <label class="Behavior__radio">
-                  <input name="choice-1" type="radio">
-                  <span>New window</span>
-                </label>
-                <label class="Behavior__radio">
-                  <input name="choice-1" type="radio">
-                  <span>Current window</span>
-                </label>
-                <label class="Behavior__radio">
-                  <input name="choice-1" type="radio">
-                  <span>New tab in current window</span>
-                </label>
-                <label class="Behavior__radio">
-                  <input checked="" name="choice-1" type="radio">
-                  <span>Ask</span>
-                </label>
-              </div>
-            </div>
-          </div>
-          <div class="components-Form__row components-Form__toggleRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                <span class="Checkbox__box" aria-hidden="true"></span>
-              </span>
-              <span class="Checkbox__label"><span>Switch only between windows on the current desktop</span></span>
-            </label>
-            <div class="components-Form__hint components-Form__toggleHint">
-              Next Project Window and Previous Project Window skip minimized windows and windows on other desktops. A full-screen window is a desktop of its own.
-            </div>
-          </div>
-          <div class="components-Form__row">
-            <label class="components-Form__label"><span>Default directory</span></label>
-            <div class="components-Form__control">
-              <div class="Behavior__directoryBrowse">
-                <input class="Input__input Input__framed Behavior__pathInput" placeholder="System default">
-                <button class="Button__iconButton Button__is-small" aria-label="Browse" disabled="" title="" type="button">
-                  <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="16" width="16"></svg>
+            <div class="components-Form__row">
+              <label class="components-Form__label"><span>Keep the computer awake</span></label>
+              <div class="components-Form__control">
+                <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Keep the computer awake" type="button">
+                  <span class="Select__value">Never</span>
+                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                 </button>
               </div>
+              <div class="components-Form__hint">The display may still turn off. Closing the lid puts the computer to sleep, unless the option below is on.</div>
             </div>
-            <div class="components-Form__hint">This directory is preselected in "Open…" and "New Window" dialogs.</div>
-          </div>
-        </div>
-      </section>
-      <section class="components-Form__section" aria-label="Files">
-        <div class="components-Form__sectionTitle"><span>Files</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-        <div class="components-Form__formGroup components-Form__sectionBody">
-          <div class="Behavior__fontRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                <span class="Checkbox__box" aria-hidden="true"></span>
-              </span>
-              <span class="Checkbox__label"><span>Save files if the IDE is idle for</span></span>
-            </label>
-            <span class="Behavior__idleDuration">
-              <span class="components-Form__number">
-                <input class="Input__input Input__framed components-Form__numberInput" aria-label="Idle seconds" aria-valuemax="3600" aria-valuemin="1" value="15">
-              </span>
-              <span class="Behavior__disabled">seconds</span>
-            </span>
-          </div>
-          <div class="components-Form__row components-Form__toggleRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                </span>
-              </span>
-              <span class="Checkbox__label"><span>Save files when switching to a different application or a built-in terminal</span></span>
-            </label>
-          </div>
-          <div class="Behavior__fileSynchronization" role="group">
-            <div><span>Synchronization</span></div>
             <div class="components-Form__formGroup components-Form__indented">
               <div class="components-Form__row components-Form__toggleRow">
-                <label class="Checkbox__row">
+                <label class="Checkbox__row Checkbox__disabled">
                   <span class="Checkbox__boxWrap">
-                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                    </span>
+                    <input class="Checkbox__native" aria-checked="false" disabled="" type="checkbox">
+                    <span class="Checkbox__box" aria-hidden="true"></span>
                   </span>
-                  <span class="Checkbox__label"><span>Synchronize external changes when switching to the IDE window</span></span>
+                  <span class="Checkbox__label"><span>Also with the lid closed</span></span>
                 </label>
+                <div class="components-Form__hint components-Form__toggleHint">
+                  Asks for your password once. On battery it stops at 20%. Do not carry the computer in a bag while this is on: it can get hot.
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
-      <section class="components-Form__section" aria-label="Network">
-        <div class="components-Form__sectionTitle"><span>Network</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-        <div class="components-Form__formGroup components-Form__sectionBody">
-          <div class="components-Form__row components-Form__toggleRow">
-            <label class="Checkbox__row">
-              <span class="Checkbox__boxWrap">
-                <input class="Checkbox__native" aria-checked="false" type="checkbox">
-                <span class="Checkbox__box" aria-hidden="true"></span>
+        </section>
+        <section class="components-Form__section" aria-label="Project">
+          <div class="components-Form__sectionTitle"><span>Project</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <div class="components-Form__row components-Form__toggleRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+                <span class="Checkbox__label"><span>Reopen projects on startup</span></span>
+              </label>
+            </div>
+            <div class="Behavior__fontRow">
+              <span>Keep recent projects</span>
+              <span class="Behavior__idleDuration">
+                <span class="components-Form__number">
+                  <input class="Input__input Input__framed components-Form__numberInput" aria-label="Recent projects limit" aria-valuemax="200" aria-valuemin="0" value="0">
+                </span>
+                <span>0 = the default of 30</span>
               </span>
-              <span class="Checkbox__label"><span>Block background network requests</span></span>
-            </label>
-            <div class="components-Form__hint components-Form__toggleHint">
-              OpenIDEA stops looking on its own for new versions of the IDE, language servers, plugins, agents and dependencies, and for incoming commits and pull requests. What you open or start still connects. Agents, language servers, build tools, plugins, Settings Sync and paired devices connect as before.
+            </div>
+            <div class="components-Form__row">
+              <label class="components-Form__label"><span>Open project in</span></label>
+              <div class="components-Form__control">
+                <div class="Behavior__radios" aria-label="Open project in" role="radiogroup">
+                  <label class="Behavior__radio">
+                    <input name="choice-1" type="radio">
+                    <span>New window</span>
+                  </label>
+                  <label class="Behavior__radio">
+                    <input name="choice-1" type="radio">
+                    <span>Current window</span>
+                  </label>
+                  <label class="Behavior__radio">
+                    <input name="choice-1" type="radio">
+                    <span>New tab in current window</span>
+                  </label>
+                  <label class="Behavior__radio">
+                    <input checked="" name="choice-1" type="radio">
+                    <span>Ask</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="components-Form__row components-Form__toggleRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                  <span class="Checkbox__box" aria-hidden="true"></span>
+                </span>
+                <span class="Checkbox__label"><span>Switch only between windows on the current desktop</span></span>
+              </label>
+              <div class="components-Form__hint components-Form__toggleHint">
+                Next Project Window and Previous Project Window skip minimized windows and windows on other desktops. A full-screen window is a desktop of its own.
+              </div>
+            </div>
+            <div class="components-Form__row">
+              <label class="components-Form__label"><span>Default directory</span></label>
+              <div class="components-Form__control">
+                <div class="Behavior__directoryBrowse">
+                  <input class="Input__input Input__framed Behavior__pathInput" placeholder="System default">
+                  <button class="Button__iconButton Button__is-small" aria-label="Browse" disabled="" title="" type="button">
+                    <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="16" width="16"></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="components-Form__hint">This directory is preselected in "Open…" and "New Window" dialogs.</div>
             </div>
           </div>
-        </div>
-      </section>
-      <section class="components-Form__section" aria-label="Caches">
-        <div class="components-Form__sectionTitle"><span>Caches</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-        <div class="components-Form__formGroup components-Form__sectionBody">
-          <p class="Behavior__note">Restart is only available in the desktop app</p>
-        </div>
-      </section>
-      <div style="margin:22px 0 0px;flex:none;height:449px;list-style:none"></div>
+        </section>
+        <section class="components-Form__section" aria-label="Files">
+          <div class="components-Form__sectionTitle"><span>Files</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <div class="Behavior__fontRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                  <span class="Checkbox__box" aria-hidden="true"></span>
+                </span>
+                <span class="Checkbox__label"><span>Save files if the IDE is idle for</span></span>
+              </label>
+              <span class="Behavior__idleDuration">
+                <span class="components-Form__number">
+                  <input class="Input__input Input__framed components-Form__numberInput" aria-label="Idle seconds" aria-valuemax="3600" aria-valuemin="1" value="15">
+                </span>
+                <span class="Behavior__disabled">seconds</span>
+              </span>
+            </div>
+            <div class="components-Form__row components-Form__toggleRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+                <span class="Checkbox__label"><span>Save files when switching to a different application or a built-in terminal</span></span>
+              </label>
+            </div>
+            <div class="Behavior__fileSynchronization" role="group">
+              <div><span>Synchronization</span></div>
+              <div class="components-Form__formGroup components-Form__indented">
+                <div class="components-Form__row components-Form__toggleRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                    <span class="Checkbox__label"><span>Synchronize external changes when switching to the IDE window</span></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="components-Form__section" aria-label="Network">
+          <div class="components-Form__sectionTitle"><span>Network</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <div class="components-Form__row components-Form__toggleRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                  <span class="Checkbox__box" aria-hidden="true"></span>
+                </span>
+                <span class="Checkbox__label"><span>Block background network requests</span></span>
+              </label>
+              <div class="components-Form__hint components-Form__toggleHint">
+                OpenIDEA stops looking on its own for new versions of the IDE, language servers, plugins, agents and dependencies, and for incoming commits and pull requests. What you open or start still connects. Agents, language servers, build tools, plugins, Settings Sync and paired devices connect as before.
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="components-Form__section" aria-label="Caches">
+          <div class="components-Form__sectionTitle"><span>Caches</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <p class="Behavior__note">Restart is only available in the desktop app</p>
+          </div>
+        </section>
+        <div style="margin:22px 0 0px;flex:none;height:449px;list-style:none"></div>
+      </div>
     </div>
   </div>
 </div>

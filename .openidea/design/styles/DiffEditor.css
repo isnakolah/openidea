@@ -1,4 +1,29 @@
 /* src/features/vcs/DiffEditor.module.css */
+.diffAppearance__appearance .cm-diffBreadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: auto;
+  padding-inline: var(--space-2);
+  color: var(--fg-muted);
+  background: var(--bg-editor);
+}
+.diffAppearance__appearance .cm-diffBreadcrumbs:empty {
+  display: none;
+}
+.diffAppearance__appearance .cm-diffBreadcrumbs button {
+  white-space: nowrap;
+  padding: var(--space-1);
+  font: inherit;
+  border-radius: var(--radius-small);
+}
+.diffAppearance__appearance .cm-diffBreadcrumbs button:hover, .diffAppearance__appearance .cm-diffBreadcrumbs button[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.diffAppearance__appearance .cm-diffHideLineNumbers .cm-lineNumbers, .diffAppearance__appearance .cm-diffHideLineNumbers .cm-diffNumbers-original, .diffAppearance__appearance .cm-diffHideLineNumbers .cm-diffNumbers-modified {
+  display: none !important;
+}
 .DiffEditor__root {
   position: relative;
   container: diff-editor / inline-size;
@@ -312,31 +337,6 @@
 .DiffEditor__hunkButtons > button:hover, .DiffEditor__hunkButtons > button[data-shown~="hover"], .DiffEditor__hunkButtons > button:focus-visible, .DiffEditor__hunkButtons > button[data-shown~="focus-visible"] {
   background: var(--bg-hover);
   color: var(--fg);
-}
-.DiffEditor__host .cm-diffBreadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow: auto;
-  padding-inline: var(--space-2);
-  color: var(--fg-muted);
-  background: var(--bg-editor);
-}
-.DiffEditor__host .cm-diffBreadcrumbs:empty {
-  display: none;
-}
-.DiffEditor__host .cm-diffBreadcrumbs button {
-  white-space: nowrap;
-  padding: var(--space-1);
-  font: inherit;
-  border-radius: var(--radius-small);
-}
-.DiffEditor__host .cm-diffBreadcrumbs button:hover, .DiffEditor__host .cm-diffBreadcrumbs button[data-shown~="hover"] {
-  background: var(--bg-toolbar-hover);
-}
-.DiffEditor__host .cm-diffHideLineNumbers .cm-lineNumbers, .DiffEditor__host .cm-diffHideLineNumbers .cm-diffNumbers-original, .DiffEditor__host .cm-diffHideLineNumbers .cm-diffNumbers-modified {
-  display: none;
 }
 .DiffEditor__host .cm-diffArrows {
   display: flex;

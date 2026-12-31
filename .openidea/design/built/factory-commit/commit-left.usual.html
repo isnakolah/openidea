@@ -105,7 +105,7 @@
                     <div class="task__frame">
                       <header class="TaskHeader__header">
                         <button class="Button__iconButton Button__is-large" aria-keyshortcuts="⌘[" aria-label="Back to ORD-733" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
+                          <svg class="icons__icon" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
                         </button>
                         <span class="TaskStatus__chip" data-chip="">
                           <span class="StatusMark__mark StatusMark__testing TaskStatus__mark" data-status="testing">
@@ -305,13 +305,16 @@
                                       </div>
                                     </div>
                                     <div class="DiffEditor__labels DiffEditor__sourceLabels"><span class="DiffEditor__label" title="Where it started → fix/ORD-733-refuse-late-orders not in a commit"><span class="DiffEditor__labelText">Where it started</span> →<span class="DiffEditor__labelText">fix/ORD-733-refuse-late-orders</span><span class="DiffEditor__labelFile">not in a commit</span></span></div>
-                                    <div class="DiffEditor__host" aria-label="OrderMapper.cs (Where it started ↔ fix/ORD-733-refuse-late-orders)" role="region">
+                                    <div class="DiffEditor__host diffAppearance__appearance" aria-label="OrderMapper.cs (Where it started ↔ fix/ORD-733-refuse-late-orders)" role="region">
                                       <div class="cm-editor cm__base cm__dark cm__26f191 cm__edebdc cm__af0931 cm__9a4fde cm-merge-b cm-diffOwnRows cm-diffWords cm-openidea-withOverview" style="--factory-gutters: 79px;">
                                         <div class="cm-scroller" style="overflow:hidden">
-                                          <div class="cm-gutters cm-gutters-before" style="min-height: 344px; position: sticky;" aria-hidden="true">
+                                          <div class="cm-gutters cm-gutters-before" style="min-height: 388px; position: sticky;" aria-hidden="true">
                                             <div class="cm-gutter cm-factoryCoverage"></div>
                                             <div class="cm-gutter cm-factoryAskGutter">
                                               <div class="cm-gutterElement" style="height: 22px; margin-top: 27px;">
+                                                <span class="cm-factoryAsk"><svg class="icons__icon icons__mono" data-icon="comment-add" aria-hidden="true" height="14" width="14"></svg></span>
+                                              </div>
+                                              <div class="cm-gutterElement" style="height: 22px;">
                                                 <span class="cm-factoryAsk"><svg class="icons__icon icons__mono" data-icon="comment-add" aria-hidden="true" height="14" width="14"></svg></span>
                                               </div>
                                               <div class="cm-gutterElement" style="height: 22px;">
@@ -341,25 +344,31 @@
                                               <div class="cm-gutterElement" style="height: 22px;">
                                                 <span class="cm-factoryAsk"><svg class="icons__icon icons__mono" data-icon="comment-add" aria-hidden="true" height="14" width="14"></svg></span>
                                               </div>
+                                              <div class="cm-gutterElement" style="height: 22px;">
+                                                <span class="cm-factoryAsk"><svg class="icons__icon icons__mono" data-icon="comment-add" aria-hidden="true" height="14" width="14"></svg></span>
+                                              </div>
                                             </div>
                                             <div class="cm-gutter cm-diffNumbers cm-diffNumbers-original">
                                               <div class="cm-gutterElement" style="height: 0px; visibility: hidden; pointer-events: none;">99</div>
-                                              <div class="cm-gutterElement" style="height: 22px; margin-top: 27px;">17</div>
+                                              <div class="cm-gutterElement" style="height: 22px; margin-top: 27px;">16</div>
+                                              <div class="cm-gutterElement" style="height: 22px;">17</div>
                                               <div class="cm-gutterElement" style="height: 22px;">18</div>
                                               <div class="cm-gutterElement" style="height: 22px;">19</div>
                                               <div class="cm-gutterElement" style="height: 22px; margin-top: 88px;">22</div>
                                               <div class="cm-gutterElement" style="height: 22px; margin-top: 44px;">24</div>
                                               <div class="cm-gutterElement" style="height: 22px;">25</div>
                                               <div class="cm-gutterElement" style="height: 22px;">26</div>
+                                              <div class="cm-gutterElement" style="height: 22px;">27</div>
                                               <div class="cm-diffWidgetNumbers">
-                                                <div class="cm-diffWidgetNumber" style="top: 93px;">20</div>
-                                                <div class="cm-diffWidgetNumber" style="top: 115px;">21</div>
-                                                <div class="cm-diffWidgetNumber" style="top: 203px;">23</div>
+                                                <div class="cm-diffWidgetNumber" style="top: 115px;">20</div>
+                                                <div class="cm-diffWidgetNumber" style="top: 137px;">21</div>
+                                                <div class="cm-diffWidgetNumber" style="top: 225px;">23</div>
                                               </div>
                                             </div>
                                             <div class="cm-gutter cm-diffNumbers cm-diffNumbers-modified">
                                               <div class="cm-gutterElement" style="height: 0px; visibility: hidden; pointer-events: none;">99</div>
-                                              <div class="cm-gutterElement" style="height: 22px; margin-top: 27px;">17</div>
+                                              <div class="cm-gutterElement" style="height: 22px; margin-top: 27px;">16</div>
+                                              <div class="cm-gutterElement" style="height: 22px;">17</div>
                                               <div class="cm-gutterElement" style="height: 22px;">18</div>
                                               <div class="cm-gutterElement" style="height: 22px;">19</div>
                                               <div class="cm-gutterElement" style="height: 22px; margin-top: 44px;">20</div>
@@ -369,31 +378,32 @@
                                               <div class="cm-gutterElement" style="height: 22px;">24</div>
                                               <div class="cm-gutterElement" style="height: 22px;">25</div>
                                               <div class="cm-gutterElement" style="height: 22px;">26</div>
+                                              <div class="cm-gutterElement" style="height: 22px;">27</div>
                                             </div>
                                             <div class="cm-gutter cm-changeGutter">
-                                              <div class="cm-gutterElement cm-deletedLineGutter" style="height: 44px; margin-top: 93px;"></div>
+                                              <div class="cm-gutterElement cm-deletedLineGutter" style="height: 44px; margin-top: 115px;"></div>
                                               <div class="cm-gutterElement cm-changedLineGutter" style="height: 22px;"></div>
                                               <div class="cm-gutterElement cm-changedLineGutter" style="height: 22px;"></div>
                                               <div class="cm-gutterElement cm-deletedLineGutter" style="height: 22px; margin-top: 22px;"></div>
                                               <div class="cm-gutterElement cm-changedLineGutter" style="height: 22px;"></div>
                                             </div>
                                           </div>
-                                          <div class="cm-content" style="tab-size: 4;" aria-multiline="true" aria-readonly="true" data-keep="" role="textbox" tabindex="0" translate="no" writingsuggestions="false"><div class="cm-collapsedLines" data-keep=""><button aria-expanded="false" data-keep="" title="Expand unchanged lines" type="button"><span class="cm-openidea-icon" aria-hidden="true" data-keep=""><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg></span><span class="cm-diffCollapseLabel">16 unchanged lines</span></button></div><div class="cm-line" data-keep="">    /// The total is the one the guest paid.&lt;/remarks&gt;</div><div class="cm-line" data-keep="">    public static OrderView ToView(Order order)</div><div class="cm-line" data-keep="">    {</div><div class="cm-diffChunkRows cm-diffChunkRows-deleted cm-diffChunkRows-fine" data-keep=""><div class="cm-diffChunkWordLayer" aria-hidden="true" data-keep=""></div><div class="cm-diffChunkRow" data-keep="">        return new OrderView(order.Id, order.Total, order.State);</div><div class="cm-diffChunkRow" data-keep="">    }</div></div><div class="cm-line cm-activeLine cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">        return new OrderView(<span class="cm-changedText" data-keep=""> </span>order.Id, order.Total, order.State);</ins></div><div class="cm-line cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">    }<span class="cm-changedText" data-keep="">  </span></ins></div><div class="cm-line" data-keep=""><br data-keep=""></div><div class="cm-diffChunkRows cm-diffChunkRows-deleted cm-diffChunkRows-fine" data-keep=""><div class="cm-diffChunkWordLayer" aria-hidden="true" data-keep=""><div class="cm-diffChunkWordRect" style="left: 81px; top: 0px; width: 8px; height: 22px;" data-keep=""></div></div><div class="cm-diffChunkRow" data-keep="">    public<span class="cm-diffChunkWord" data-keep=""> </span> static Money Total(Order order)</div></div><div class="cm-line cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">    public static Money Total(Order order)</ins></div><div class="cm-line" data-keep="">    {</div><div class="cm-line" data-keep="">        return new Money(order.Lines.Sum(line =&gt; line.Price * line.Count));</div><div class="cm-line" data-keep="">    }</div><div class="cm-collapsedLines" data-keep=""><button aria-expanded="false" data-keep="" title="Expand unchanged lines" type="button"><span class="cm-openidea-icon" aria-hidden="true" data-keep=""><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg></span><span class="cm-diffCollapseLabel">31 unchanged lines</span></button></div></div>
+                                          <div class="cm-content" style="tab-size: 4;" aria-multiline="true" aria-readonly="true" data-keep="" role="textbox" tabindex="0" translate="no" writingsuggestions="false"><div class="cm-collapsedLines" data-keep=""><button aria-expanded="false" data-keep="" title="Expand unchanged lines" type="button"><span class="cm-openidea-icon" aria-hidden="true" data-keep=""><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg></span><span class="cm-diffCollapseLabel">15 unchanged lines</span></button></div><div class="cm-line" data-keep="">    /// &lt;remarks&gt;</div><div class="cm-line" data-keep="">    /// The total is the one the guest paid.&lt;/remarks&gt;</div><div class="cm-line" data-keep="">    public static OrderView ToView(Order order)</div><div class="cm-line" data-keep="">    {</div><div class="cm-diffChunkRows cm-diffChunkRows-deleted cm-diffChunkRows-fine" data-keep=""><div class="cm-diffChunkWordLayer" aria-hidden="true" data-keep=""></div><div class="cm-diffChunkRow" data-keep="">        return new OrderView(order.Id, order.Total, order.State);</div><div class="cm-diffChunkRow" data-keep="">    }</div></div><div class="cm-line cm-activeLine cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">        return new OrderView(<span class="cm-changedText" data-keep=""> </span>order.Id, order.Total, order.State);</ins></div><div class="cm-line cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">    }<span class="cm-changedText" data-keep="">  </span></ins></div><div class="cm-line" data-keep=""><br data-keep=""></div><div class="cm-diffChunkRows cm-diffChunkRows-deleted cm-diffChunkRows-fine" data-keep=""><div class="cm-diffChunkWordLayer" aria-hidden="true" data-keep=""><div class="cm-diffChunkWordRect" style="left: 81px; top: 0px; width: 8px; height: 22px;" data-keep=""></div></div><div class="cm-diffChunkRow" data-keep="">    public<span class="cm-diffChunkWord" data-keep=""> </span> static Money Total(Order order)</div></div><div class="cm-line cm-diffLine cm-diffLine-inserted cm-diffLine-fine cm-changedLine" data-keep=""><ins class="cm-insertedLine" data-keep="">    public static Money Total(Order order)</ins></div><div class="cm-line" data-keep="">    {</div><div class="cm-line" data-keep="">        return new Money(order.Lines.Sum(line =&gt; line.Price * line.Count));</div><div class="cm-line" data-keep="">    }</div><div class="cm-line" data-keep=""><br data-keep=""></div><div class="cm-collapsedLines" data-keep=""><button aria-expanded="false" data-keep="" title="Expand unchanged lines" type="button"><span class="cm-openidea-icon" aria-hidden="true" data-keep=""><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg></span><span class="cm-diffCollapseLabel">30 unchanged lines</span></button></div></div>
                                           <div class="cm-layer cm-diffWordLayer" style="z-index: -4;" aria-hidden="true">
-                                            <div class="cm-diffWord cm-diffWord-inserted" style="left: 308px; top: 137px; width: 8px; height: 22px;"></div>
-                                            <div class="cm-diffWord cm-diffWord-inserted" style="left: 121px; top: 159px; width: 16px; height: 22px;"></div>
+                                            <div class="cm-diffWord cm-diffWord-inserted" style="left: 308px; top: 159px; width: 8px; height: 22px;"></div>
+                                            <div class="cm-diffWord cm-diffWord-inserted" style="left: 121px; top: 181px; width: 16px; height: 22px;"></div>
                                           </div>
                                         </div>
                                         <div class="cm-openidea-overview" style="bottom: 0px;" aria-hidden="true">
-                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 93px, 100% - 2px); min-height: 2px; height: 66px; background: var(--diff-inserted-stripe);">
+                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 115px, 100% - 2px); min-height: 2px; height: 66px; background: var(--diff-inserted-stripe);">
                                           </div>
-                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 203px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-inserted-stripe);">
+                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 225px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-inserted-stripe);">
                                           </div>
-                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 93px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-deleted-stripe);">
+                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 115px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-deleted-stripe);">
                                           </div>
-                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 203px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-deleted-stripe);">
+                                          <div class="cm-openidea-overviewMark cm-openidea-overviewMark-full" style="top: clamp(0px, 225px, 100% - 2px); min-height: 2px; height: 0px; background: var(--diff-deleted-stripe);">
                                           </div>
-                                          <div class="cm-openidea-overviewCaret" style="top: 93px;"></div>
+                                          <div class="cm-openidea-overviewCaret" style="top: 115px;"></div>
                                         </div>
                                       </div>
                                     </div>
@@ -622,6 +632,8 @@
                                         </div>
                                       </div>
                                       <div class="Composer__composer Session__framedComposer Talk__box">
+                                        <div class="Composer__resizeHandle" aria-label="Resize input" aria-orientation="horizontal" role="separator" tabindex="0" title="Drag to resize; double-click to reset">
+                                        </div>
                                         <div class="Composer__fieldWrap">
                                           <div class="Composer__field">
                                             <div class="cm-editor cm__base cm__light cm__26f191">

@@ -48,6 +48,9 @@
                   <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
                     <div class="LocalHistory__header">
                       <span class="LocalHistory__title">Local History</span>
+                      <button class="Button__iconButton Button__is-normal" aria-label="Create Patch…" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="file-patch" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
                       <button class="Button__button Button__secondary Button__small" type="button">Revert</button>
                     </div>
                     <div class="ui-List__list LocalHistory__list" style="overflow:hidden" aria-label="Revisions" role="listbox" tabindex="0">
@@ -107,7 +110,7 @@
                         <span class="DiffEditor__label" title="20 min ago · Saved"><span class="DiffEditor__labelText">20 min ago · Saved</span></span>
                         <span class="DiffEditor__label" title="Current"><span class="DiffEditor__labelText">Current</span><span class="DiffEditor__badge">editable</span></span>
                       </div>
-                      <div class="DiffEditor__host DiffEditor__paneScroll" aria-label="build.gradle.kts (20 min ago · Saved ↔ Current)" role="region">
+                      <div class="DiffEditor__host diffAppearance__appearance DiffEditor__paneScroll" aria-label="build.gradle.kts (20 min ago · Saved ↔ Current)" role="region">
                         <div class="cm-mergeView">
                           <div class="cm-mergeViewEditors">
                             <div class="cm-mergeViewEditor" style="flex: 50 1 0px;">

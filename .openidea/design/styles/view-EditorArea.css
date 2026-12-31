@@ -171,6 +171,9 @@
   content-visibility: visible;
   transform: translate3d(-100vw, 0, 0);
 }
+:root[data-os="windows"] .view-EditorArea__keptText {
+  will-change: auto;
+}
 :root[data-background-image-scope] .view-EditorArea__keptText:not(.view-EditorArea__keptHidden) {
   will-change: auto;
   transform: none;
@@ -271,6 +274,10 @@
 :root[data-compact] .view-EditorArea__banner {
   padding-block: var(--space-1-5);
 }
+.view-EditorArea__errorBanner {
+  background: var(--bg-feedback-error);
+  border-bottom-color: var(--border-feedback-error);
+}
 .view-EditorArea__warningBanner {
   background: var(--bg-feedback-warning);
   border-bottom-color: var(--border-feedback-warning);
@@ -296,6 +303,7 @@
 }
 .view-EditorArea__bannerActions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-1) var(--space-4);
@@ -303,6 +311,9 @@
   margin-inline-start: auto;
 }
 .view-EditorArea__bannerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
   max-width: 100%;
   padding: 0;

@@ -187,8 +187,16 @@
   color: var(--fg-subtle);
   font-size: var(--fs-small);
 }
+.SettingsDialog__pageViewport {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
 .SettingsDialog__pageBody {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 11px 16px 16px;
@@ -198,6 +206,24 @@
 .SettingsDialog__pageBodyBleed {
   padding: 0;
   overflow: hidden;
+}
+.SettingsDialog__searchScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  background: var(--bg-scrim);
+  pointer-events: none;
+}
+.SettingsDialog__searching:has([data-search-match]) .SettingsDialog__searchScrim {
+  display: block;
+}
+.SettingsDialog__searching:has([data-search-match]) .SettingsDialog__pageBody [data-search-match] {
+  position: relative;
+  z-index: 2;
+  background: var(--bg-dialog, var(--bg-elev));
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 .SettingsDialog__groupPage {
   padding-top: 8px;

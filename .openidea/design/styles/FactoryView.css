@@ -230,7 +230,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.FactoryView__table [role="cell"][data-end], .FactoryView__table [role="columnheader"]:has(> [data-end]) {
+.FactoryView__table [role="cell"][data-end] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.FactoryView__table [role="columnheader"]:has(> [data-end]) {
   font-variant-numeric: tabular-nums;
   text-align: end;
 }

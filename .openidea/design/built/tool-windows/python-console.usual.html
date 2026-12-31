@@ -30,9 +30,12 @@
       <div class="Splitter__group" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
         <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 70 1 0px; overflow: visible;" data-panel="true">
           <div class="Splitter__panel PythonConsole__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
-            <div class="PythonConsole__output" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; line-height: 20px;overflow:hidden" aria-label="Python Console output" data-keep="" data-shown="focus focus-visible" role="log" tabindex="0"><span style="opacity: 0.6;" data-keep="">Cannot read properties of undefined (reading </span><span style="color: var(--ansi-green); opacity: 0.6;" data-keep="">'invoke'</span><span style="opacity: 0.6;" data-keep="">)</span><span style="opacity: 0.6;" data-keep="">
-</span></div>
-            <textarea class="PythonConsole__input" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; line-height: 20px;" aria-label="Python Console input" data-keep="" placeholder=">>>" rows="1"></textarea>
+            <div class="PythonConsole__output" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; line-height: 20px;overflow:hidden" aria-label="Python Console output" data-keep="" data-shown="focus focus-visible" role="log" tabindex="0"><span style="opacity: 0.6;" data-keep="">Cannot read properties of undefined (reading </span><span style="color: var(--ansi-green); opacity: 0.6;" data-keep="">'invoke'</span><span style="opacity: 0.6;" data-keep="">)</span>
+</div>
+            <div class="PythonConsole__inputWrap">
+              <div class="PythonConsole__inputLayer" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; line-height: 20px; width: 100%;" aria-hidden="true" data-keep=""></div>
+              <textarea class="PythonConsole__input" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; line-height: 20px;" aria-label="Python Console input" data-keep="" placeholder=">>>" rows="1"></textarea>
+            </div>
           </div>
         </div>
         <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-orientation="vertical" aria-valuemax="86.952" aria-valuemin="18.639" aria-valuenow="70" data-separator="inactive" role="separator" tabindex="0">

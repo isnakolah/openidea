@@ -113,7 +113,7 @@
                     <div class="task__frame">
                       <header class="TaskHeader__header">
                         <button class="Button__iconButton Button__is-large" aria-keyshortcuts="⌘[" aria-label="Back to the Board" title="" type="button">
-                          <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
+                          <svg class="icons__icon" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
                         </button>
                         <span class="TaskStatus__chip" data-chip="">
                           <span class="StatusMark__mark StatusMark__progress TaskStatus__mark" data-status="progress">
@@ -383,6 +383,7 @@
       </div>
     </div>
     <div class="ToolWindows__gap" aria-label="Resize right tool window" aria-orientation="vertical" data-gap="right" role="separator" tabindex="0"></div>
+    <div class="ToolWindows__corner" aria-hidden="true" data-corner="right"></div>
     <div class="ToolWindows__side" data-anchor="right">
       <div class="ToolWindows__island ToolWindows__anchor BackgroundImage__surface" style="flex-grow: 1;" data-slot="right">
         <div class="ToolWindows__surface">
@@ -598,6 +599,8 @@
                                         </div>
                                       </div>
                                       <div class="Composer__composer Session__framedComposer Talk__box">
+                                        <div class="Composer__resizeHandle" aria-label="Resize input" aria-orientation="horizontal" role="separator" tabindex="0" title="Drag to resize; double-click to reset">
+                                        </div>
                                         <div class="Composer__fieldWrap">
                                           <div class="Composer__field">
                                             <div class="cm-editor cm__base cm__light cm__26f191">

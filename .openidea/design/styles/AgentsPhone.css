@@ -244,7 +244,7 @@
   width: 100%;
   min-height: var(--phone-hit, 44px);
 }
-.AgentsPhone__facts > span:last-child {
+.AgentsPhone__facts > span:last-of-type {
   margin-inline-start: auto;
 }
 .AgentsPhone__environment .AgentsPhone__row {

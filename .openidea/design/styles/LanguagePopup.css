@@ -1,18 +1,18 @@
-/* src/features/settings/OverrideFileTypePopup.module.css */
-.OverrideFileTypePopup__popup {
+/* src/workbench/LanguagePopup.module.css */
+.LanguagePopup__popup {
   width: 264px;
   padding-block: var(--space-1);
 }
-.OverrideFileTypePopup__heading {
+.LanguagePopup__heading {
   padding: var(--space-1) var(--space-3) 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
 }
-.OverrideFileTypePopup__popup .OverrideFileTypePopup__list {
+.LanguagePopup__popup .LanguagePopup__list {
   height: min(calc(10 * var(--h-list-row)), 48vh);
 }
-.OverrideFileTypePopup__empty {
+.LanguagePopup__empty {
   padding: var(--space-1-5) var(--space-2);
   color: var(--fg-muted);
   font-size: var(--fs-small);

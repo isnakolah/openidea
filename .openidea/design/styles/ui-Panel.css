@@ -1,5 +1,5 @@
 /* src/features/http-client/api/ui/Panel.module.css */
-.Panel__section {
+.ui-Panel__section {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -7,7 +7,7 @@
   min-height: 0;
   padding: 4px 0;
 }
-.Panel__head {
+.ui-Panel__head {
   flex: none;
   display: flex;
   align-items: center;
@@ -15,7 +15,7 @@
   min-height: 26px;
   padding: 0 8px 0 6px;
 }
-.Panel__toggle {
+.ui-Panel__toggle {
   flex: 1;
   display: flex;
   align-items: center;
@@ -30,11 +30,11 @@
   font: inherit;
   text-align: left;
 }
-.Panel__title {
+.ui-Panel__title {
   color: var(--fg-strong);
   font-weight: 600;
 }
-.Panel__note {
+.ui-Panel__note {
   min-width: 0;
   margin-left: 2px;
   overflow: hidden;
@@ -43,25 +43,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.Panel__list {
+.ui-Panel__list {
   min-height: 0;
   overflow: hidden;
 }
-.Panel__row {
+.ui-Panel__row {
   flex: 1;
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   min-width: 0;
 }
-.Panel__name {
+.ui-Panel__name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.Panel__right {
+.ui-Panel__right {
   flex: none;
   max-width: 55%;
   overflow: hidden;
@@ -70,18 +70,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.Panel__mark {
+.ui-Panel__mark {
   flex: none;
   color: var(--fg-muted);
 }
-.Panel__offer {
+.ui-Panel__offer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: 2px 12px 10px 28px;
   overflow: auto;
 }
-.Panel__empty {
+.ui-Panel__empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -90,21 +90,21 @@
   overflow: auto;
   text-align: center;
 }
-.Panel__emptyIcon {
+.ui-Panel__emptyIcon {
   color: var(--fg-muted);
 }
-.Panel__emptyButtons {
+.ui-Panel__emptyButtons {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
   margin-top: 4px;
 }
-.Panel__offerText {
+.ui-Panel__offerText {
   color: var(--fg-muted);
   line-height: 18px;
 }
-.Panel__describe {
+.ui-Panel__describe {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -113,25 +113,25 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
 }
-.Panel__describe:focus-within, .Panel__describe[data-shown~="focus-within"] {
+.ui-Panel__describe:focus-within, .ui-Panel__describe[data-shown~="focus-within"] {
   border-color: var(--accent);
 }
-.Panel__describe input {
+.ui-Panel__describe input {
   flex: 1;
   min-width: 0;
 }
-.Panel__offerRow {
+.ui-Panel__offerRow {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 24px;
 }
-.Panel__buttons {
+.ui-Panel__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.Panel__recording {
+.ui-Panel__recording {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -144,22 +144,22 @@
   font: inherit;
   text-align: left;
 }
-.Panel__off {
+.ui-Panel__off {
   color: var(--fg-muted);
 }
-.Panel__liveDot {
+.ui-Panel__liveDot {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--danger);
 }
-.Panel__panel {
+.ui-Panel__panel {
   height: 100%;
   overflow: auto;
   border-top: 1px solid var(--border);
 }
-.Panel__panelHead {
+.ui-Panel__panelHead {
   position: sticky;
   z-index: 1;
   top: 0;
@@ -170,10 +170,10 @@
   padding: 0 12px;
   background: var(--bg-island);
 }
-.Panel__outcome {
+.ui-Panel__outcome {
   scroll-margin-top: 44px;
 }
-.Panel__panelPath {
+.ui-Panel__panelPath {
   flex: 1;
   min-width: 0;
   margin-left: 4px;
@@ -182,7 +182,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.Panel__panelAs {
+.ui-Panel__panelAs {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -190,14 +190,14 @@
   padding: 0 8px 4px 12px;
   border-bottom: 1px solid var(--border);
 }
-.Panel__fits {
+.ui-Panel__fits {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
 }
-.Panel__picked {
+.ui-Panel__picked {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);

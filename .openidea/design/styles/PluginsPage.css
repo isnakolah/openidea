@@ -19,6 +19,31 @@
   flex: none;
   padding: 0 var(--space-2) var(--space-1);
 }
+.PluginsPage__listStatus {
+  display: flex;
+  flex: 1 1 60px;
+  max-width: max-content;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.PluginsPage__page > .PluginsPage__topBar > .PluginsPage__listStatus {
+  flex: 0 1 auto;
+}
+.PluginsPage__listStatus > :not(.PluginsPage__listStatusText) {
+  flex: none;
+}
+.PluginsPage__listStatusText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PluginsPage__listFresh {
+  color: var(--success);
+}
 .PluginsPage__sourceTabs {
   border-bottom: 0;
 }
@@ -180,6 +205,7 @@
   background: var(--bg-hover);
 }
 .PluginsPage__rowSelected, .PluginsPage__rowSelected:hover, .PluginsPage__rowSelected[data-shown~="hover"] {
+  --border-button: color-mix(in srgb, var(--fg) 30%, transparent);
   background: var(--bg-selected);
 }
 .PluginsPage__selectedInstall {
@@ -219,6 +245,26 @@
 }
 .PluginsPage__rowMeta > :not(.PluginsPage__rowVendor) {
   flex-shrink: 0;
+}
+.PluginsPage__download {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.PluginsPage__download > :first-child {
+  flex: 1 0 40px;
+}
+.PluginsPage__downloadText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PluginsPage__detailDownload {
+  margin: 12px 0 4px;
 }
 .PluginsPage__devTag {
   padding: 0 4px;
@@ -493,6 +539,18 @@
   font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
+.PluginsPage__errorText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.PluginsPage__errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-family: var(--font-ui);
+}
 .PluginsPage__facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -705,6 +763,52 @@
 .PluginsPage__consentWarning {
   margin: 0;
   color: var(--fg-warning, var(--fg));
+}
+.PluginsPage__setIntro, .PluginsPage__setNone {
+  margin: 0;
+}
+.PluginsPage__setPlugin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.PluginsPage__setPluginTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 400;
+}
+.PluginsPage__setPluginName {
+  overflow-wrap: anywhere;
+  color: var(--fg-emphasis);
+  font-weight: 600;
+}
+.PluginsPage__setNone, .PluginsPage__setStatus {
+  color: var(--fg-muted);
+}
+.PluginsPage__setOptional {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.PluginsPage__setOptional > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--fg-emphasis);
+  font-weight: 600;
+}
+.PluginsPage__setStatus {
+  margin: 0;
+}
+.PluginsPage__setStatus:empty {
+  display: none;
 }
 .PluginsPage__consentRequired {
   width: 16px;

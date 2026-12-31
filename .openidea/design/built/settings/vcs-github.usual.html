@@ -19,35 +19,37 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="ReviewDiff__page">
-      <section class="ReviewDiff__section">
-        <h2 class="ReviewDiff__heading">Account</h2>
-        <div class="ReviewDiff__accountRow">
-          <label class="ReviewDiff__accountLabel">GitHub account:</label>
-          <div class="ReviewDiff__accountControl">
-            <div class="ReviewDiff__accountField">
-              <div class="ReviewDiff__accountSelect">
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="GitHub account" type="button">
-                  <span class="Select__value">Automatic</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="ReviewDiff__page">
+        <section class="ReviewDiff__section">
+          <h2 class="ReviewDiff__heading">Account</h2>
+          <div class="ReviewDiff__accountRow">
+            <label class="ReviewDiff__accountLabel">GitHub account:</label>
+            <div class="ReviewDiff__accountControl">
+              <div class="ReviewDiff__accountField">
+                <div class="ReviewDiff__accountSelect">
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="GitHub account" type="button">
+                    <span class="Select__value">Automatic</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </div>
               </div>
+              <p class="ReviewDiff__accountHint">Uses GitHub CLI's active account without setting GH_TOKEN in the project environment.</p>
             </div>
-            <p class="ReviewDiff__accountHint">Uses GitHub CLI's active account without setting GH_TOKEN in the project environment.</p>
           </div>
-        </div>
-      </section>
-      <section class="ReviewDiff__section">
-        <h2 class="ReviewDiff__heading">Pull Requests</h2>
-        <label class="Checkbox__row">
-          <span class="Checkbox__boxWrap">
-            <input class="Checkbox__native" aria-checked="false" type="checkbox">
-            <span class="Checkbox__box" aria-hidden="true"></span>
-          </span>
-          <span class="Checkbox__label">Automatically mark opened files as viewed</span>
-        </label>
-      </section>
+        </section>
+        <section class="ReviewDiff__section">
+          <h2 class="ReviewDiff__heading">Pull Requests</h2>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Automatically mark opened files as viewed</span>
+          </label>
+        </section>
+      </div>
     </div>
   </div>
 </div>

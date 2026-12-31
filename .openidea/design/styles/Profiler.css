@@ -239,3 +239,14 @@
   font-variant-numeric: tabular-nums;
   color: var(--fg-secondary);
 }
+.Profiler__diff {
+  width: 110px;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.Profiler__withDiff {
+  min-width: 700px;
+}
+.Profiler__compare {
+  max-width: 240px;
+}

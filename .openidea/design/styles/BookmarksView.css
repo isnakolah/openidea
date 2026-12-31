@@ -60,6 +60,9 @@
   white-space: nowrap;
   color: var(--fg-subtle);
 }
+.BookmarksView__place {
+  flex-shrink: 2;
+}
 .BookmarksView__code {
   min-width: 0;
   overflow: hidden;

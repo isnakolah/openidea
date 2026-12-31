@@ -54,6 +54,8 @@
   flex-direction: column;
 }
 .NavBarPopup__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   --nav-child-row: calc(max(16px, 1.2em) + var(--space-0-5));
   --nav-child-list-padding: 5px;
   min-height: 0;
@@ -75,6 +77,25 @@
   color: var(--fg);
   line-height: 1.2;
   white-space: nowrap;
+}
+.NavBarPopup__sizer {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.NavBarPopup__fontProbe {
+  position: absolute;
+  width: max-content;
+}
+.NavBarPopup__fontProbe::before {
+  content: "Mm测";
+}
+.NavBarPopup__rows {
+  position: relative;
+}
+.NavBarPopup__rows > .NavBarPopup__row {
+  position: absolute;
+  inset-inline: 0;
 }
 .NavBarPopup__rowActive {
   background: var(--bg-list-selected);

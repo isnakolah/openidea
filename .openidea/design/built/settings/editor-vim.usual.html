@@ -19,281 +19,283 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="Vim__page">
-      <label class="Checkbox__row">
-        <span class="Checkbox__boxWrap">
-          <input class="Checkbox__native" aria-checked="false" type="checkbox">
-          <span class="Checkbox__box" aria-hidden="true"></span>
-        </span>
-        <span class="Checkbox__label">Enable Vim emulation</span>
-      </label>
-      <section class="Vim__section" aria-label="Vim rc file">
-        <div class="Vim__header">
-          <span>Configuration file</span>
-          <button class="Button__button Button__secondary Button__small" type="button">Reload</button>
-        </div>
-        <p class="Vim__hint">No ~/.openideavimrc or ~/.ideavimrc found.</p>
-        <p class="Vim__hint">
-          Supported: set options, map / nmap / imap / vmap / noremap variants, let mapleader / maplocalleader, source, and :action / &lt;Action&gt;() mappings that run IDE actions. :w saves, :q closes the editor tab.
-        </p>
-        <p class="Vim__hint">
-          Unnamed yanks and deletes stay in Vim's registers. Add set clipboard+=unnamed (or set clipboard=unnamedplus) to the rc file to mirror them to the system clipboard.
-        </p>
-      </section>
-      <section class="Vim__section" aria-label="Shortcut conflicts">
-        <div class="Vim__header"><span>Shortcut conflicts</span></div>
-        <p class="Vim__hint">
-          Keys Vim also handles. With Vim as the handler the key goes to the editor while Vim mode is on and an editor has focus; with IDE, an enabled IDE action runs first.
-        </p>
-        <p class="Vim__hint">
-          Ctrl+V pastes in Insert mode and starts a Visual block in Normal and Visual modes. Ctrl+C copies the selection in Visual mode and otherwise leaves the current mode.
-        </p>
-        <table class="Vim__table">
-          <thead>
-            <tr>
-              <th>Shortcut</th>
-              <th>IDE action</th>
-              <th>Vim</th>
-              <th>Handler</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="Vim__mono">⎋</td>
-              <td>Hide Inline Proposal, Focus Editor, Take Over from Claude</td>
-              <td>Exit to Normal mode</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Escape" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃[</td>
-              <td>—</td>
-              <td>Exit to Normal mode</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+[" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃A</td>
-              <td>—</td>
-              <td>Increment number</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+A" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃B</td>
-              <td>—</td>
-              <td>Page up</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+B" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃C</td>
-              <td>—</td>
-              <td>Exit to Normal mode; copy a Visual selection</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+C" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃D</td>
-              <td>Debug</td>
-              <td>Scroll half page down / unindent</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+D" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃E</td>
-              <td>—</td>
-              <td>Scroll line down</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+E" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃F</td>
-              <td>—</td>
-              <td>Page down</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+F" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃I</td>
-              <td>Implement Methods…</td>
-              <td>Jump forward</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+I" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃K</td>
-              <td>Cut up to Line End</td>
-              <td>Enter a digraph in Insert mode</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+K" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃N</td>
-              <td>—</td>
-              <td>Next line / next suggestion</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+N" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃O</td>
-              <td>Override Methods…</td>
-              <td>Jump back / one Normal command</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+O" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃P</td>
-              <td>—</td>
-              <td>Previous line / previous suggestion</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+P" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃Q</td>
-              <td>—</td>
-              <td>Visual block</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+Q" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃R</td>
-              <td>Run</td>
-              <td>Redo / insert register</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+R" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃T</td>
-              <td>Refactor This…</td>
-              <td>Indent</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+T" type="button">
-                  <span class="Select__value">IDE</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃U</td>
-              <td>—</td>
-              <td>Scroll half page up / delete to line start</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+U" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃V</td>
-              <td>VCS Operations…</td>
-              <td>Visual block; paste in Insert mode</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+V" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃W</td>
-              <td>—</td>
-              <td>Delete word before caret</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+W" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃X</td>
-              <td>—</td>
-              <td>Decrement number</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+X" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-            <tr>
-              <td class="Vim__mono">⌃Y</td>
-              <td>—</td>
-              <td>Scroll line up</td>
-              <td>
-                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+Y" type="button">
-                  <span class="Select__value">Vim</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div style="flex:none;height:24px;list-style:none"></div>
-      </section>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="Vim__page">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Enable Vim emulation</span>
+        </label>
+        <section class="Vim__section" aria-label="Vim rc file">
+          <div class="Vim__header">
+            <span>Configuration file</span>
+            <button class="Button__button Button__secondary Button__small" type="button">Reload</button>
+          </div>
+          <p class="Vim__hint">No ~/.openideavimrc or ~/.ideavimrc found.</p>
+          <p class="Vim__hint">
+            Supported: set options, map / nmap / imap / vmap / noremap variants, let mapleader / maplocalleader, source, and :action / &lt;Action&gt;() mappings that run IDE actions. :w saves, :q closes the editor tab.
+          </p>
+          <p class="Vim__hint">
+            Unnamed yanks and deletes stay in Vim's registers. Add set clipboard+=unnamed (or set clipboard=unnamedplus) to the rc file to mirror them to the system clipboard.
+          </p>
+        </section>
+        <section class="Vim__section" aria-label="Shortcut conflicts">
+          <div class="Vim__header"><span>Shortcut conflicts</span></div>
+          <p class="Vim__hint">
+            Keys Vim also handles. With Vim as the handler the key goes to the editor while Vim mode is on and an editor has focus; with IDE, an enabled IDE action runs first.
+          </p>
+          <p class="Vim__hint">
+            Ctrl+V pastes in Insert mode and starts a Visual block in Normal and Visual modes. Ctrl+C copies the selection in Visual mode and otherwise leaves the current mode.
+          </p>
+          <table class="Vim__table">
+            <thead>
+              <tr>
+                <th>Shortcut</th>
+                <th>IDE action</th>
+                <th>Vim</th>
+                <th>Handler</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="Vim__mono">⎋</td>
+                <td>Hide Inline Proposal, Focus Editor, Take Over from Claude</td>
+                <td>Exit to Normal mode</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Escape" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃[</td>
+                <td>—</td>
+                <td>Exit to Normal mode</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+[" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃A</td>
+                <td>—</td>
+                <td>Increment number</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+A" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃B</td>
+                <td>—</td>
+                <td>Page up</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+B" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃C</td>
+                <td>—</td>
+                <td>Exit to Normal mode; copy a Visual selection</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+C" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃D</td>
+                <td>Debug</td>
+                <td>Scroll half page down / unindent</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+D" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃E</td>
+                <td>—</td>
+                <td>Scroll line down</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+E" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃F</td>
+                <td>—</td>
+                <td>Page down</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+F" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃I</td>
+                <td>Implement Methods…</td>
+                <td>Jump forward</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+I" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃K</td>
+                <td>Cut up to Line End</td>
+                <td>Enter a digraph in Insert mode</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+K" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃N</td>
+                <td>—</td>
+                <td>Next line / next suggestion</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+N" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃O</td>
+                <td>Override Methods…</td>
+                <td>Jump back / one Normal command</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+O" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃P</td>
+                <td>—</td>
+                <td>Previous line / previous suggestion</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+P" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃Q</td>
+                <td>—</td>
+                <td>Visual block</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+Q" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃R</td>
+                <td>Run</td>
+                <td>Redo / insert register</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+R" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃T</td>
+                <td>Refactor This…</td>
+                <td>Indent</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+T" type="button">
+                    <span class="Select__value">IDE</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃U</td>
+                <td>—</td>
+                <td>Scroll half page up / delete to line start</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+U" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃V</td>
+                <td>VCS Operations…</td>
+                <td>Visual block; paste in Insert mode</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+V" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃W</td>
+                <td>—</td>
+                <td>Delete word before caret</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+W" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃X</td>
+                <td>—</td>
+                <td>Decrement number</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+X" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="Vim__mono">⌃Y</td>
+                <td>—</td>
+                <td>Scroll line up</td>
+                <td>
+                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Handler for Ctrl+Y" type="button">
+                    <span class="Select__value">Vim</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="flex:none;height:24px;list-style:none"></div>
+        </section>
+      </div>
     </div>
   </div>
 </div>

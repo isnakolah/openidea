@@ -69,7 +69,10 @@
   display: inline-flex;
   opacity: 0;
 }
-:is(.repositories__row, .repositories__step):is(:hover, :focus-within) .repositories__quiet, :is(.repositories__row, .repositories__step):is([data-shown~="hover"], [data-shown~="focus-within"]) .repositories__quiet, .repositories__quiet:has([aria-expanded="true"]) {
+:is(.repositories__row, .repositories__step):is(:hover, :focus-within) .repositories__quiet, :is(.repositories__row, .repositories__step):is([data-shown~="hover"], [data-shown~="focus-within"]) .repositories__quiet {
+  opacity: 1;
+}
+.repositories__quiet:has([aria-expanded="true"]) {
   opacity: 1;
 }
 @media (hover: none) {

@@ -31,111 +31,113 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody SettingsDialog__pageBodyBleed">
-    <div class="PluginsPage__page">
-      <div class="Splitter__group PluginsPage__body" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
-        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 45 1 0px; overflow: visible;" data-panel="true">
-          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
-            <div class="PluginsPage__searchRow">
-              <div class="Input__searchField Input__framed PluginsPage__searchField">
-                <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
-                <input class="Input__searchInput" aria-label="Filter plugins" placeholder="Search plugins">
-              </div>
-            </div>
-            <ul class="PluginsPage__list" style="overflow:hidden" aria-label="Available plugins">
-              <li class="PluginsPage__groupHeader" role="presentation">
-                <button class="PluginsPage__groupToggle" aria-expanded="true" type="button">
-                  <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
-                  <span>Local</span>
-                  <span class="PluginsPage__groupCount">3</span>
-                </button>
-              </li>
-              <li class="PluginsPage__row PluginsPage__rowSelected">
-                <button class="PluginsPage__rowMain" aria-current="true" title="Sample plugin: inserts today's date and counts words in the active file." type="button">
-                  <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
-                  <span class="PluginsPage__rowText">
-                    <span class="PluginsPage__rowName">Hello</span>
-                    <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
-                  </span>
-                </button>
-                <span class="PluginsPage__installedTag">Installed</span>
-              </li>
-              <li class="PluginsPage__row">
-                <button class="PluginsPage__rowMain" title="Example dark theme: slate surfaces, a teal accent and a warm syntax palette." type="button">
-                  <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
-                  <span class="PluginsPage__rowText">
-                    <span class="PluginsPage__rowName">Harbor Night Theme</span>
-                    <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
-                  </span>
-                </button>
-                <span class="PluginsPage__installedTag">Installed</span>
-              </li>
-              <li class="PluginsPage__row">
-                <button class="PluginsPage__rowMain" title="Language support for .toy files: detection, comments and indentation." type="button">
-                  <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
-                  <span class="PluginsPage__rowText">
-                    <span class="PluginsPage__rowName">Toy Language</span>
-                    <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
-                  </span>
-                </button>
-                <span class="PluginsPage__installedTag">Installed</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Resize plugin panes" aria-orientation="vertical" aria-valuemax="57.672" aria-valuemin="31.746" aria-valuenow="45" data-separator="inactive" role="separator" tabindex="0">
-        </div>
-        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 55 1 0px; overflow: visible;" data-panel="true">
-          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
-            <div class="PluginsPage__details" style="overflow:hidden" aria-label="Hello details">
-              <header class="PluginsPage__header">
-                <h2 class="PluginsPage__title">Hello</h2>
-                <div class="PluginsPage__authors">OpenIDEA contributors</div>
-                <div class="PluginsPage__headerActions"><span class="PluginsPage__installedTag">Installed</span><span class="PluginsPage__version">0.1.0</span></div>
-              </header>
-              <div class="src-ui-Tabs__strip src-ui-Tabs__compact PluginsPage__detailTabs">
-                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Plugin details" role="tablist">
-                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
-                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">Overview</span></button>
-                  </div>
-                  <div class="src-ui-Tabs__tab">
-                    <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">What's New</span></button>
-                  </div>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody SettingsDialog__pageBodyBleed">
+      <div class="PluginsPage__page">
+        <div class="Splitter__group PluginsPage__body" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 45 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="PluginsPage__searchRow">
+                <div class="Input__searchField Input__framed PluginsPage__searchField">
+                  <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                  <input class="Input__searchInput" aria-label="Filter plugins" placeholder="Search plugins">
                 </div>
               </div>
-              <div class="PluginsPage__markdown PluginsPage__description">
-                <p>Sample plugin: inserts today's date and counts words in the active file.</p>
-              </div>
-              <dl class="PluginsPage__facts">
-                <dt>ID:</dt>
-                <dd class="PluginsPage__mono">hello</dd>
-                <dt>Source</dt>
-                <dd class="PluginsPage__mono" title="plugins/hello">plugins/hello</dd>
-                <dt>Code:</dt>
-                <dd>WebAssembly component (sandboxed)</dd>
-                <dt>Contributes</dt>
-                <dd>Commands: 2</dd>
-              </dl>
-              <section class="PluginsPage__section" aria-label="Permissions">
-                <h3 class="PluginsPage__sectionTitle">Permissions</h3>
-                <ul class="PluginsPage__items">
-                  <li class="PluginsPage__capabilityItem">
-                    <div class="PluginsPage__capabilityHeader">
-                      <span class="PluginsPage__mono">editor.write</span>
-                      <span class="Feedback__badge Feedback__tone-warning">Medium</span>
+              <ul class="PluginsPage__list" style="overflow:hidden" aria-label="Available plugins">
+                <li class="PluginsPage__groupHeader" role="presentation">
+                  <button class="PluginsPage__groupToggle" aria-expanded="true" type="button">
+                    <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                    <span>Local</span>
+                    <span class="PluginsPage__groupCount">3</span>
+                  </button>
+                </li>
+                <li class="PluginsPage__row PluginsPage__rowSelected">
+                  <button class="PluginsPage__rowMain" aria-current="true" title="Sample plugin: inserts today's date and counts words in the active file." type="button">
+                    <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
+                    <span class="PluginsPage__rowText">
+                      <span class="PluginsPage__rowName">Hello</span>
+                      <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
+                    </span>
+                  </button>
+                  <span class="PluginsPage__installedTag">Installed</span>
+                </li>
+                <li class="PluginsPage__row">
+                  <button class="PluginsPage__rowMain" title="Example dark theme: slate surfaces, a teal accent and a warm syntax palette." type="button">
+                    <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
+                    <span class="PluginsPage__rowText">
+                      <span class="PluginsPage__rowName">Harbor Night Theme</span>
+                      <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
+                    </span>
+                  </button>
+                  <span class="PluginsPage__installedTag">Installed</span>
+                </li>
+                <li class="PluginsPage__row">
+                  <button class="PluginsPage__rowMain" title="Language support for .toy files: detection, comments and indentation." type="button">
+                    <span class="PluginsPage__icon" aria-hidden="true"><svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="20" width="20"></svg></span>
+                    <span class="PluginsPage__rowText">
+                      <span class="PluginsPage__rowName">Toy Language</span>
+                      <span class="PluginsPage__rowMeta"><span class="PluginsPage__rowVendor">OpenIDEA contributors</span></span>
+                    </span>
+                  </button>
+                  <span class="PluginsPage__installedTag">Installed</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Resize plugin panes" aria-orientation="vertical" aria-valuemax="57.672" aria-valuemin="31.746" aria-valuenow="45" data-separator="inactive" role="separator" tabindex="0">
+          </div>
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 55 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="PluginsPage__details" style="overflow:hidden" aria-label="Hello details">
+                <header class="PluginsPage__header">
+                  <h2 class="PluginsPage__title">Hello</h2>
+                  <div class="PluginsPage__authors">OpenIDEA contributors</div>
+                  <div class="PluginsPage__headerActions"><span class="PluginsPage__installedTag">Installed</span><span class="PluginsPage__version">0.1.0</span></div>
+                </header>
+                <div class="src-ui-Tabs__strip src-ui-Tabs__compact PluginsPage__detailTabs">
+                  <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Plugin details" role="tablist">
+                    <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+                      <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">Overview</span></button>
                     </div>
-                    <p class="PluginsPage__capabilityDescription">Change text in the editor</p>
-                  </li>
-                  <li class="PluginsPage__capabilityItem">
-                    <div class="PluginsPage__capabilityHeader"><span class="PluginsPage__mono">editor.read</span><span class="Feedback__badge">Low</span></div>
-                    <p class="PluginsPage__capabilityDescription">Read the focused editor's file and selection</p>
-                  </li>
-                  <li class="PluginsPage__capabilityItem">
-                    <div class="PluginsPage__capabilityHeader"><span class="PluginsPage__mono">project.read</span><span class="Feedback__badge">Low</span></div>
-                    <p class="PluginsPage__capabilityDescription">Read files in the open project</p>
-                  </li>
-                </ul>
-              </section>
+                    <div class="src-ui-Tabs__tab">
+                      <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">What's New</span></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="PluginsPage__markdown PluginsPage__description">
+                  <p>Sample plugin: inserts today's date and counts words in the active file.</p>
+                </div>
+                <dl class="PluginsPage__facts">
+                  <dt>ID:</dt>
+                  <dd class="PluginsPage__mono">hello</dd>
+                  <dt>Source</dt>
+                  <dd class="PluginsPage__mono" title="plugins/hello">plugins/hello</dd>
+                  <dt>Code:</dt>
+                  <dd>WebAssembly component (sandboxed)</dd>
+                  <dt>Contributes</dt>
+                  <dd>Commands: 2</dd>
+                </dl>
+                <section class="PluginsPage__section" aria-label="Permissions">
+                  <h3 class="PluginsPage__sectionTitle">Permissions</h3>
+                  <ul class="PluginsPage__items">
+                    <li class="PluginsPage__capabilityItem">
+                      <div class="PluginsPage__capabilityHeader">
+                        <span class="PluginsPage__mono">editor.write</span>
+                        <span class="Feedback__badge Feedback__tone-warning">Medium</span>
+                      </div>
+                      <p class="PluginsPage__capabilityDescription">Change text in the editor</p>
+                    </li>
+                    <li class="PluginsPage__capabilityItem">
+                      <div class="PluginsPage__capabilityHeader"><span class="PluginsPage__mono">editor.read</span><span class="Feedback__badge">Low</span></div>
+                      <p class="PluginsPage__capabilityDescription">Read the focused editor's file and selection</p>
+                    </li>
+                    <li class="PluginsPage__capabilityItem">
+                      <div class="PluginsPage__capabilityHeader"><span class="PluginsPage__mono">project.read</span><span class="Feedback__badge">Low</span></div>
+                      <p class="PluginsPage__capabilityDescription">Read files in the open project</p>
+                    </li>
+                  </ul>
+                </section>
+              </div>
             </div>
           </div>
         </div>

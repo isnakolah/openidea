@@ -145,7 +145,10 @@ button.card__chip:hover:enabled, button.card__chip[data-shown~="hover"]:enabled 
 .card__done:hover .card__more, .card__done[data-shown~="hover"] .card__more, .card__done .card__more:focus-visible, .card__done .card__more[data-shown~="focus-visible"] {
   opacity: 1;
 }
-.card__done:hover .card__when, .card__done[data-shown~="hover"] .card__when, .card__done .card__when:has(+ .card__more:focus-visible), .card__done .card__when:has(+ .card__more[data-shown~="focus-visible"]) {
+.card__done:hover .card__when, .card__done[data-shown~="hover"] .card__when {
+  opacity: 0;
+}
+.card__done .card__when:has(+ .card__more:focus-visible), .card__done .card__when:has(+ .card__more[data-shown~="focus-visible"]) {
   opacity: 0;
 }
 .card__open {

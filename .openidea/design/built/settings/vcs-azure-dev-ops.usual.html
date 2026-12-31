@@ -19,23 +19,25 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="azure-devops-settings-Settings__page">
-      <section class="azure-devops-settings-Settings__section">
-        <h2 class="azure-devops-settings-Settings__heading">Sign-in</h2>
-        <p class="azure-devops-settings-Settings__hint">
-          Azure DevOps is read with AZURE_DEVOPS_EXT_PAT first, then with the PAT that `az devops login` stored, then with the personal access token saved here, then with the Azure CLI's sign-in (`az login`).
-        </p>
-        <div class="azure-devops-settings-Settings__row">
-          <label class="azure-devops-settings-Settings__label">Organization:</label>
-          <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Organization name">
-        </div>
-        <div class="azure-devops-settings-Settings__row">
-          <label class="azure-devops-settings-Settings__label">Personal access token:</label>
-          <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Code (Read &amp; Write) scope" type="password">
-          <button class="Button__button Button__primary Button__small" disabled="" type="button">Save</button>
-        </div>
-      </section>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="azure-devops-settings-Settings__page">
+        <section class="azure-devops-settings-Settings__section">
+          <h2 class="azure-devops-settings-Settings__heading">Sign-in</h2>
+          <p class="azure-devops-settings-Settings__hint">
+            Azure DevOps is read with AZURE_DEVOPS_EXT_PAT first, then with the PAT that `az devops login` stored, then with the personal access token saved here, then with the Azure CLI's sign-in (`az login`).
+          </p>
+          <div class="azure-devops-settings-Settings__row">
+            <label class="azure-devops-settings-Settings__label">Organization:</label>
+            <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Organization name">
+          </div>
+          <div class="azure-devops-settings-Settings__row">
+            <label class="azure-devops-settings-Settings__label">Personal access token:</label>
+            <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Code (Read &amp; Write) scope" type="password">
+            <button class="Button__button Button__primary Button__small" disabled="" type="button">Save</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </div>

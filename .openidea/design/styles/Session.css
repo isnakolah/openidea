@@ -823,6 +823,9 @@
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
 }
+:root[data-touch] .Session__findBar {
+  --size-icon-button-small: var(--phone-hit, 44px);
+}
 .Session__findField {
   flex: 1;
   min-width: 0;
@@ -894,6 +897,7 @@
   text-align: right;
 }
 .Session__markdown {
+  --diagram-unit: calc(var(--agent-fs-ui, var(--fs-ui)) / 16);
   line-height: var(--agent-chat-line-height);
   overflow-wrap: anywhere;
 }
@@ -962,6 +966,30 @@
 }
 .Session__markdown[data-streaming] > .Session__codeBlock:last-child > .Session__codeRun {
   display: none;
+}
+:root[data-touch] {
+  .Session__codeCopy, .Session__codeRun {
+    opacity: 1;
+  }
+  .Session__codeBlock:has(> .Session__codeCopy) {
+    display: flex;
+    align-items: flex-start;
+    background: var(--md-code-bg);
+    border-radius: var(--radius-small);
+  }
+  .Session__codeBlock:has(> .Session__codeCopy) > pre {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    background: transparent;
+  }
+  .Session__codeBlock > .Session__codeCopy, .Session__codeBlock > .Session__codeRun {
+    position: static;
+    flex: none;
+    width: var(--phone-hit, 44px);
+    height: var(--phone-hit, 44px);
+    background: transparent;
+  }
 }
 .Session__codeCopy[data-copied] {
   color: var(--success);
@@ -1759,6 +1787,36 @@
 .Session__backgroundTask:hover, .Session__backgroundTask[data-shown~="hover"] {
   background: var(--bg-tree-hover);
 }
+.Session__backgroundToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.Session__backgroundOutput, .Session__backgroundNote {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1-5) var(--space-2);
+  color: var(--fg-secondary);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.Session__backgroundOutput {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  font-family: var(--agent-font-code, var(--font-mono));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .Session__backgroundText {
   flex: 1;
   min-width: 0;
@@ -2354,13 +2412,9 @@
 .Session__subagentChip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1-5);
-  max-width: 240px;
+  max-width: 340px;
   height: 22px;
-  padding: 0 var(--space-1);
-  border: 0;
   border-radius: var(--radius-toolbar-button);
-  background: transparent;
   color: var(--fg-secondary);
   font: inherit;
   font-size: var(--fs-small);
@@ -2368,6 +2422,41 @@
 .Session__subagentChip:hover, .Session__subagentChip[data-shown~="hover"] {
   background: var(--bg-toolbar-hover);
   color: var(--fg);
+}
+.Session__subagentChipMain, .Session__subagentChipDetails {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.Session__subagentChipMain {
+  min-width: 0;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-toolbar-button) 0 0 var(--radius-toolbar-button);
+}
+.Session__subagentChipDetails {
+  flex-shrink: 0;
+  gap: var(--space-1);
+  max-width: 168px;
+  padding: 0 var(--space-1-5) 0 var(--space-1);
+  border-left: 1px solid var(--border);
+  border-radius: 0 var(--radius-toolbar-button) var(--radius-toolbar-button) 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+}
+.Session__subagentChipMain:hover, .Session__subagentChipMain[data-shown~="hover"], .Session__subagentChipDetails:hover, .Session__subagentChipDetails[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Session__subagentChipDetailsText {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .Session__subagentChipTitle, .Session__subagentChipType {
   min-width: 0;
@@ -3059,6 +3148,12 @@ fieldset:disabled .Session__questionOption {
   color: var(--fg);
   font-size: var(--fs-small);
 }
+.Session__subagentInfoActivity {
+  min-width: 0;
+  max-width: 200px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 .Session__sessionInfoPercent {
   color: var(--fg);
   font-weight: 500;
@@ -3298,6 +3393,9 @@ fieldset:disabled .Session__questionOption {
   border-top: 1px solid var(--border);
   background: var(--bg-app);
   font-size: var(--fs-small);
+}
+.Session__activityDrawer:has(.Session__backgroundOutput) {
+  max-height: 50vh;
 }
 .Session__srOnly, :root[data-form-factor="phone"] .Session__userMessage > .Session__messageHead > .Session__role {
   position: absolute;

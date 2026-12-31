@@ -32,6 +32,7 @@
   --bg-button-primary: #3871e1;
   --bg-button-primary-hover: color-mix(in srgb, #3871e1 86%, #dfe1e5);
   --bg-checkbox: #191a1c;
+  --bg-console: #191a1c;
   --bg-control: #26282c;
   --bg-control-hover: #33353b;
   --bg-counter: #73767c;
@@ -427,7 +428,10 @@
   --syn-tag: #d5b778;
   --syn-type: #bcbec4;
   --syn-variable: #bcbec4;
+  --syn-yaml-value: #bcbec4;
   --tab-pad-x: 8px;
+  --tab-underline-selected: transparent;
+  --tab-underline-selected-inactive: transparent;
   --tint-strength: 22%;
   --titlebar-pad-top: 2px;
   --titlebar-tool-button: 30px;

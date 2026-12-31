@@ -1,0 +1,50 @@
+/* src/editor/CodePreview.module.css */
+.CodePreview__preview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-editor, var(--bg-app));
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: var(--openidea-editor-line-height, var(--lh-code));
+  color: var(--fg-editor, var(--fg));
+}
+.CodePreview__previewEditor {
+  position: absolute;
+  inset: 0;
+}
+.CodePreview__previewFinding {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.CodePreview__previewFinding > .CodePreview__previewEditor {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+}
+.CodePreview__previewFind {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: normal;
+  line-height: normal;
+  color: var(--fg);
+}
+.CodePreview__previewHidden {
+  visibility: hidden;
+}
+.CodePreview__previewEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-app);
+  color: var(--fg-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}

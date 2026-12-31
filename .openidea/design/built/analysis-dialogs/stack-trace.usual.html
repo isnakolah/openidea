@@ -1,4 +1,4 @@
-<div class="ui-Dialog__dialog ui-Dialog__window StackTrace__dialog" style="width: 634px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:634px;height:537px" aria-label="Analyze Stack Trace" aria-modal="true" data-platform="mac" role="dialog">
+<div class="ui-Dialog__dialog ui-Dialog__window StackTrace__dialog" style="width: 634px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:634px;height:563px" aria-label="Analyze Stack Trace" aria-modal="true" data-platform="mac" role="dialog">
   <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Analyze Stack Trace</span></div>
   <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
     <div class="StackTrace__form">
@@ -6,6 +6,13 @@
       <textarea class="StackTrace__text" style="font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; font-weight: 400; tab-size: 4;" data-keep="" data-shown="focus focus-visible">java.lang.IllegalStateException: The order has no lines
 	at com.example.Orders.total(Orders.java:41)
 	at com.example.Orders.main(Orders.java:12)</textarea>
+      <label class="Checkbox__row StackTrace__option">
+        <span class="Checkbox__boxWrap">
+          <input class="Checkbox__native" aria-checked="false" type="checkbox">
+          <span class="Checkbox__box" aria-hidden="true"></span>
+        </span>
+        <span class="Checkbox__label">Automatically detect and analyze thread dumps copied to the clipboard outside of OpenIDEA</span>
+      </label>
     </div>
   </div>
   <div class="ui-Dialog__footer" data-dialog-footer="">

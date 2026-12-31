@@ -21,6 +21,43 @@
 .Composer__fileOver {
   box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
 }
+.Composer__resizeHandle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 7px;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+.Composer__resizeHandle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: width var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.Composer__resizeHandle:hover::after, .Composer__resizeHandle[data-shown~="hover"]::after, .Composer__resizeHandle:active::after, .Composer__resizeHandle[data-shown~="active"]::after, .Composer__resizeHandle:focus-visible::after, .Composer__resizeHandle[data-shown~="focus-visible"]::after {
+  width: 40px;
+  background: var(--focus-ring);
+  opacity: 1;
+}
+.Composer__resizeHandle:focus-visible, .Composer__resizeHandle[data-shown~="focus-visible"] {
+  border-radius: var(--island-radius);
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.Composer__composer[data-resized] .Composer__fieldWrap {
+  min-height: var(--composer-min-height, 44px);
+}
 .Composer__fieldWrap, .Composer__field {
   position: relative;
   display: flex;
@@ -50,6 +87,18 @@
 }
 .Composer__expanded .Composer__field .cm-content {
   min-height: min(40vh, 280px);
+}
+.Composer__composer[data-resized] .Composer__fieldWrap {
+  height: var(--composer-user-height);
+}
+.Composer__composer[data-resized] .Composer__field, .Composer__composer[data-resized] .Composer__field .cm-editor, .Composer__composer[data-resized] .Composer__field .cm-scroller {
+  height: 100%;
+}
+.Composer__composer[data-resized] .Composer__field .cm-scroller {
+  max-height: 100%;
+}
+.Composer__composer[data-resized] .Composer__field .cm-content {
+  min-height: 100%;
 }
 .Composer__field .cm-editor {
   --composer-selection-bg: var(--bg-editor-selection-inactive);
@@ -110,6 +159,40 @@
   color: var(--fg-faint);
   font-size: var(--fs-tiny, 11px);
   font-variant-numeric: tabular-nums;
+}
+.Composer__ghostTouch {
+  color: var(--fg-faint);
+  pointer-events: none;
+}
+.Composer__ghostButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: var(--space-2);
+  min-width: 36px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+  pointer-events: auto;
+}
+.Composer__ghostButton:active, .Composer__ghostButton[data-shown~="active"] {
+  background: var(--bg-toolbar-pressed, color-mix(in srgb, var(--fg-strong) 12%, transparent));
+}
+.Composer__ghostButton::after {
+  content: "";
+  position: absolute;
+  inset: -2px -4px -18px;
+}
+.Composer__field .cm-content:has(.Composer__ghostTouch) {
+  padding-bottom: 18px;
 }
 .Composer__field .cm-cursor {
   border-left-color: var(--fg-strong);

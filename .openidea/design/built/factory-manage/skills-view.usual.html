@@ -98,216 +98,218 @@
               </button>
             </span>
           </div>
-          <div class="SettingsDialog__pageBody" style="overflow:hidden">
-            <div class="manage__settings">
-              <div class="records__records">
-                <header class="records__bar">
-                  <span>What the team knows how to do, the same in every worktree</span>
-                  <div class="Input__searchField Input__framed records__find">
-                    <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
-                    <input class="Input__searchInput" aria-label="Find a skill" placeholder="Find a skill">
+          <div class="SettingsDialog__pageViewport">
+            <div class="SettingsDialog__pageBody" style="overflow:hidden">
+              <div class="manage__settings">
+                <div class="records__records">
+                  <header class="records__bar">
+                    <span>What the team knows how to do, the same in every worktree</span>
+                    <div class="Input__searchField Input__framed records__find">
+                      <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                      <input class="Input__searchInput" aria-label="Find a skill" placeholder="Find a skill">
+                    </div>
+                    <button class="Button__iconButton Button__is-normal" aria-label="Install or Edit Skills…" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </header>
+                  <div class="manage__box" data-warning="">
+                    <b class="manage__withIcon">
+                      <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="14" width="14"></svg>
+                      <span>2 different skills are named “verify”. Which one should the team use?</span>
+                    </b>
+                    <div class="manage__conflict">
+                      <code>.agents/skills</code>
+                      <span>Runs the tests and checks the types</span>
+                      <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+                    </div>
+                    <div class="manage__conflict">
+                      <code>.claude/skills</code>
+                      <span>Runs the tests only</span>
+                      <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+                    </div>
+                    <span class="manage__muted">You choose once, for every worktree. Until then no agent gets any of them.</span>
                   </div>
-                  <button class="Button__iconButton Button__is-normal" aria-label="Install or Edit Skills…" title="" type="button">
-                    <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
-                  </button>
-                </header>
-                <div class="manage__box" data-warning="">
-                  <b class="manage__withIcon">
-                    <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="14" width="14"></svg>
-                    <span>2 different skills are named “verify”. Which one should the team use?</span>
-                  </b>
-                  <div class="manage__conflict">
-                    <code>.agents/skills</code>
-                    <span>Runs the tests and checks the types</span>
-                    <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+                  <div class="manage__box records__waits">
+                    <svg class="icons__icon" data-icon="info" aria-hidden="true" height="14" width="14"></svg>
+                    <span>A newer version of mobile-layout-check waits for you</span>
+                    <button class="Button__button Button__secondary Button__small" type="button">Read What Changed</button>
                   </div>
-                  <div class="manage__conflict">
-                    <code>.claude/skills</code>
-                    <span>Runs the tests only</span>
-                    <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+                  <div>
+                    <div class="FactoryView__table records__skills" style="--own-columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px;" aria-label="Skills" role="table">
+                      <div class="FactoryView__tableHead" role="row">
+                        <span data-col="skill" role="columnheader">Skill</span>
+                        <span data-col="about" role="columnheader">What for</span>
+                        <span data-col="users" role="columnheader">Used by</span>
+                        <span data-col="lately" role="columnheader">Last 7 days</span>
+                        <span data-col="turn" role="columnheader"></span>
+                        <span data-col="open" role="columnheader"></span>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                          <span class="records__off" data-col="about" role="cell">Runs the tests and checks the types</span>
+                          <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                          <span class="records__off" data-col="about" role="cell">Runs the tests only</span>
+                          <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>mobile-layout-check</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">Measures a page at phone widths and records the proof.</span>
+                          <span data-col="users" role="cell">
+                            <span class="records__faces">
+                              <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                            </span>
+                          </span>
+                          <span data-col="lately" role="cell">2 times</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off mobile-layout-check" type="button">
+                              Turn Off
+                            </button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Tester" aria-expanded="false" aria-label="Details of mobile-layout-check" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>guest-copy</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">The wording rules for messages guests read.</span>
+                          <span data-col="users" role="cell">
+                            <span class="records__faces">
+                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                              <span class="RoleFace__face RoleFace__plain" style="width: 18px; height: 18px;" aria-label="Designer" data-role="designer" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-designer" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                            </span>
+                          </span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off guest-copy" type="button">Turn Off</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Builder, Designer" aria-expanded="false" aria-label="Details of guest-copy" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>booking-data</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">Fills the database with sample bookings.</span>
+                          <span data-col="users" role="cell">
+                            <span class="records__faces">
+                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                              <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                            </span>
+                          </span>
+                          <span class="records__secondary" data-col="lately" role="cell">not counted</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off booking-data" type="button">Turn Off</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Builder, Tester&#10;A use is not counted while the skill waits to be named." aria-expanded="false" aria-label="Details of booking-data" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>plain-words</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">Short, plain sentences in everything the team writes.</span>
+                          <span data-col="users" role="cell"><span class="records__muted">Everyone</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off plain-words" type="button">Turn Off</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Everyone" aria-expanded="false" aria-label="Details of plain-words" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>pr</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">Writes the text of a pull request.</span>
+                          <span data-col="users" role="cell">
+                            <span class="records__faces">
+                              <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
+                            </span>
+                          </span>
+                          <span class="records__secondary" data-col="lately" role="cell">not counted</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off pr" type="button">Turn Off</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Lead&#10;A use is not counted while the skill waits to be named." aria-expanded="false" aria-label="Details of pr" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span class="records__off" data-col="skill" role="cell"><code>tidy-imports</code></span>
+                          <span class="records__off" data-col="about" role="cell">Sorts imports in the files you name.</span>
+                          <span data-col="users" role="cell"><span class="records__muted records__off">Everyone</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On tidy-imports" type="button">Turn On</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Everyone" aria-expanded="false" aria-label="Details of tidy-imports" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <span class="manage__muted">You choose once, for every worktree. Until then no agent gets any of them.</span>
+                  <p class="records__foot">
+                    Looked in .agents/skills, .openidea/skills, .claude/skills, .github/skills, .codex/skills, .cursor/skills, ~/.agents/skills, ~/.claude/skills, ~/.copilot/skills, ~/.codex/skills, ~/.cursor/skills
+                  </p>
                 </div>
-                <div class="manage__box records__waits">
-                  <svg class="icons__icon" data-icon="info" aria-hidden="true" height="14" width="14"></svg>
-                  <span>A newer version of mobile-layout-check waits for you</span>
-                  <button class="Button__button Button__secondary Button__small" type="button">Read What Changed</button>
-                </div>
-                <div>
-                  <div class="FactoryView__table records__skills" style="--own-columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px;" aria-label="Skills" role="table">
-                    <div class="FactoryView__tableHead" role="row">
-                      <span data-col="skill" role="columnheader">Skill</span>
-                      <span data-col="about" role="columnheader">What for</span>
-                      <span data-col="users" role="columnheader">Used by</span>
-                      <span data-col="lately" role="columnheader">Last 7 days</span>
-                      <span data-col="turn" role="columnheader"></span>
-                      <span data-col="open" role="columnheader"></span>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
-                        <span class="records__off" data-col="about" role="cell">Runs the tests and checks the types</span>
-                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
-                        <span class="records__off" data-col="about" role="cell">Runs the tests only</span>
-                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>mobile-layout-check</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">Measures a page at phone widths and records the proof.</span>
-                        <span data-col="users" role="cell">
-                          <span class="records__faces">
-                            <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                          </span>
-                        </span>
-                        <span data-col="lately" role="cell">2 times</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off mobile-layout-check" type="button">
-                            Turn Off
-                          </button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Tester" aria-expanded="false" aria-label="Details of mobile-layout-check" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>guest-copy</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">The wording rules for messages guests read.</span>
-                        <span data-col="users" role="cell">
-                          <span class="records__faces">
-                            <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                            <span class="RoleFace__face RoleFace__plain" style="width: 18px; height: 18px;" aria-label="Designer" data-role="designer" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-designer" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                          </span>
-                        </span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off guest-copy" type="button">Turn Off</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Builder, Designer" aria-expanded="false" aria-label="Details of guest-copy" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>booking-data</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">Fills the database with sample bookings.</span>
-                        <span data-col="users" role="cell">
-                          <span class="records__faces">
-                            <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                            <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                          </span>
-                        </span>
-                        <span class="records__secondary" data-col="lately" role="cell">not counted</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off booking-data" type="button">Turn Off</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Builder, Tester&#10;A use is not counted while the skill waits to be named." aria-expanded="false" aria-label="Details of booking-data" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>plain-words</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">Short, plain sentences in everything the team writes.</span>
-                        <span data-col="users" role="cell"><span class="records__muted">Everyone</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off plain-words" type="button">Turn Off</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Everyone" aria-expanded="false" aria-label="Details of plain-words" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>pr</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">Writes the text of a pull request.</span>
-                        <span data-col="users" role="cell">
-                          <span class="records__faces">
-                            <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
-                            </span>
-                          </span>
-                        </span>
-                        <span class="records__secondary" data-col="lately" role="cell">not counted</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off pr" type="button">Turn Off</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Lead&#10;A use is not counted while the skill waits to be named." aria-expanded="false" aria-label="Details of pr" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span class="records__off" data-col="skill" role="cell"><code>tidy-imports</code></span>
-                        <span class="records__off" data-col="about" role="cell">Sorts imports in the files you name.</span>
-                        <span data-col="users" role="cell"><span class="records__muted records__off">Everyone</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On tidy-imports" type="button">Turn On</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Everyone" aria-expanded="false" aria-label="Details of tidy-imports" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <p class="records__foot">
-                  Looked in .agents/skills, .openidea/skills, .claude/skills, .github/skills, .codex/skills, .cursor/skills, ~/.agents/skills, ~/.claude/skills, ~/.copilot/skills, ~/.codex/skills, ~/.cursor/skills
-                </p>
               </div>
             </div>
           </div>

@@ -338,6 +338,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.Run__testPackage {
+  direction: rtl;
+  text-align: left;
+}
+.Run__testPackage::before, .Run__testPackage::after {
+  content: "\200e";
+}
 .Run__testDuration {
   flex: none;
   padding-right: 8px;
@@ -1495,7 +1502,7 @@ html[data-os="linux"] .Run__formSettings {
   min-width: 0;
   min-height: 0;
   padding: 4px 0 0 8px;
-  background: var(--bg-island);
+  background: var(--bg-console);
 }
 .Run__srOnly {
   position: absolute;

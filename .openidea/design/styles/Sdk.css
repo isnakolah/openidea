@@ -118,6 +118,7 @@
 }
 .Sdk__tableScroll {
   overflow: auto;
+  scroll-padding-top: var(--h-header);
   min-height: 160px;
   max-height: 360px;
 }

@@ -203,6 +203,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.CombinedDiff__withActions {
+  flex-wrap: wrap;
+}
+.CombinedDiff__withActions .CombinedDiff__file {
+  flex-basis: 8em;
+}
+.CombinedDiff__fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
 .CombinedDiff__body {
   display: flex;
   flex-direction: column;

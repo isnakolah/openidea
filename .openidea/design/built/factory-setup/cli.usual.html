@@ -393,7 +393,7 @@
                                       </div>
                                     </section>
                                     <button class="board__rail" aria-expanded="false" aria-label="Show Done, 6 tasks" type="button">
-                                      <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
+                                      <svg class="icons__icon" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
                                       <span class="board__count">6</span>
                                       <span class="board__railName">Done</span>
                                     </button>
@@ -415,6 +415,7 @@
       </div>
     </div>
     <div class="ToolWindows__gap" aria-label="Resize right tool window" aria-orientation="vertical" data-gap="right" role="separator" tabindex="0"></div>
+    <div class="ToolWindows__corner" aria-hidden="true" data-corner="right"></div>
     <div class="ToolWindows__side" data-anchor="right">
       <div class="ToolWindows__island ToolWindows__anchor BackgroundImage__surface" style="flex-grow: 1;" data-slot="right">
         <div class="ToolWindows__surface">
@@ -518,6 +519,8 @@
                                   <div class="Session__composerArea Talk__area">
                                     <div class="Session__messageFrame">
                                       <div class="Composer__composer Session__framedComposer Talk__box">
+                                        <div class="Composer__resizeHandle" aria-label="Resize input" aria-orientation="horizontal" role="separator" tabindex="0" title="Drag to resize; double-click to reset">
+                                        </div>
                                         <div class="Composer__fieldWrap">
                                           <div class="Composer__field">
                                             <div class="cm-editor cm__base cm__light cm__26f191">

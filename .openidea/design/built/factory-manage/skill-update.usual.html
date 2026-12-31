@@ -98,243 +98,245 @@
               </button>
             </span>
           </div>
-          <div class="SettingsDialog__pageBody" style="overflow:hidden">
-            <div class="manage__settings" style="margin-top:-317px">
-              <div class="records__records">
-                <div style="flex:none;height:28px;list-style:none"></div>
-                <div class="manage__box" data-warning="">
-                  <div style="flex:none;height:49px;list-style:none"></div>
-                  <div class="manage__conflict">
-                    <code>.claude/skills</code>
-                    <span>Runs the tests only</span>
-                    <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+          <div class="SettingsDialog__pageViewport">
+            <div class="SettingsDialog__pageBody" style="overflow:hidden">
+              <div class="manage__settings" style="margin-top:-317px">
+                <div class="records__records">
+                  <div style="flex:none;height:28px;list-style:none"></div>
+                  <div class="manage__box" data-warning="">
+                    <div style="flex:none;height:49px;list-style:none"></div>
+                    <div class="manage__conflict">
+                      <code>.claude/skills</code>
+                      <span>Runs the tests only</span>
+                      <button class="Button__button Button__secondary Button__small" type="button">Use This One</button>
+                    </div>
+                    <span class="manage__muted">You choose once, for every worktree. Until then no agent gets any of them.</span>
                   </div>
-                  <span class="manage__muted">You choose once, for every worktree. Until then no agent gets any of them.</span>
-                </div>
-                <div class="manage__box records__waits">
-                  <svg class="icons__icon" data-icon="info" aria-hidden="true" height="14" width="14"></svg>
-                  <span>A newer version of mobile-layout-check waits for you</span>
-                  <button class="Button__button Button__secondary Button__small" type="button">Read What Changed</button>
-                </div>
-                <div>
-                  <div class="FactoryView__table records__skills" style="--own-columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px;" aria-label="Skills" role="table">
-                    <div class="FactoryView__tableHead" role="row">
-                      <span data-col="skill" role="columnheader">Skill</span>
-                      <span data-col="about" role="columnheader">What for</span>
-                      <span data-col="users" role="columnheader">Used by</span>
-                      <span data-col="lately" role="columnheader">Last 7 days</span>
-                      <span data-col="turn" role="columnheader"></span>
-                      <span data-col="open" role="columnheader"></span>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
-                        <span class="records__off" data-col="about" role="cell">Runs the tests and checks the types</span>
-                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
+                  <div class="manage__box records__waits">
+                    <svg class="icons__icon" data-icon="info" aria-hidden="true" height="14" width="14"></svg>
+                    <span>A newer version of mobile-layout-check waits for you</span>
+                    <button class="Button__button Button__secondary Button__small" type="button">Read What Changed</button>
+                  </div>
+                  <div>
+                    <div class="FactoryView__table records__skills" style="--own-columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px;" aria-label="Skills" role="table">
+                      <div class="FactoryView__tableHead" role="row">
+                        <span data-col="skill" role="columnheader">Skill</span>
+                        <span data-col="about" role="columnheader">What for</span>
+                        <span data-col="users" role="columnheader">Used by</span>
+                        <span data-col="lately" role="columnheader">Last 7 days</span>
+                        <span data-col="turn" role="columnheader"></span>
+                        <span data-col="open" role="columnheader"></span>
                       </div>
-                    </div>
-                    <div class="records__entry" role="rowgroup">
-                      <div role="row">
-                        <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
-                        <span class="records__off" data-col="about" role="cell">Runs the tests only</span>
-                        <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
-                        <span class="records__secondary" data-col="lately" role="cell">never</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                          <span class="records__off" data-col="about" role="cell">Runs the tests and checks the types</span>
+                          <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <div class="records__entry" data-open="" role="rowgroup">
-                      <div role="row">
-                        <span data-col="skill" role="cell"><code>mobile-layout-check</code></span>
-                        <span class="records__secondary" data-col="about" role="cell">Measures a page at phone widths and records the proof.</span>
-                        <span data-col="users" role="cell">
-                          <span class="records__faces">
-                            <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
-                              <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                      <div class="records__entry" role="rowgroup">
+                        <div role="row">
+                          <span class="records__off" data-col="skill" role="cell"><code>verify</code></span>
+                          <span class="records__off" data-col="about" role="cell">Runs the tests only</span>
+                          <span data-col="users" role="cell"><span class="records__muted records__off">Nobody yet</span></span>
+                          <span class="records__secondary" data-col="lately" role="cell">never</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn On verify" disabled="" type="button">Turn On</button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Nobody yet" aria-expanded="false" aria-label="Details of verify" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="records__entry" data-open="" role="rowgroup">
+                        <div role="row">
+                          <span data-col="skill" role="cell"><code>mobile-layout-check</code></span>
+                          <span class="records__secondary" data-col="about" role="cell">Measures a page at phone widths and records the proof.</span>
+                          <span data-col="users" role="cell">
+                            <span class="records__faces">
+                              <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
+                                <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                              </span>
                             </span>
                           </span>
-                        </span>
-                        <span data-col="lately" role="cell">2 times</span>
-                        <span class="records__act" data-col="turn" role="cell">
-                          <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off mobile-layout-check" type="button">
-                            Turn Off
-                          </button>
-                        </span>
-                        <span class="records__act" data-col="open" role="cell">
-                          <button class="Button__iconButton Button__is-small records__toggle" aria-description="Tester" aria-expanded="true" aria-label="Details of mobile-layout-check" data-shown="focus focus-visible" title="" type="button">
-                            <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
-                          </button>
-                        </span>
-                      </div>
-                      <div class="motion__fold">
-                        <div>
-                          <div class="records__detail" role="row">
-                            <div role="cell">
-                              <p>Measures a page at phone widths and records the proof.</p>
-                              <dl class="manage__facts">
-                                <div style="display: contents;">
-                                  <dt>Where</dt>
-                                  <dd><span><code>.agents/skills</code>, shared by all worktrees of this project</span></dd>
+                          <span data-col="lately" role="cell">2 times</span>
+                          <span class="records__act" data-col="turn" role="cell">
+                            <button class="Button__button Button__ghost Button__small records__small records__quiet" aria-label="Turn Off mobile-layout-check" type="button">
+                              Turn Off
+                            </button>
+                          </span>
+                          <span class="records__act" data-col="open" role="cell">
+                            <button class="Button__iconButton Button__is-small records__toggle" aria-description="Tester" aria-expanded="true" aria-label="Details of mobile-layout-check" data-shown="focus focus-visible" title="" type="button">
+                              <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                            </button>
+                          </span>
+                        </div>
+                        <div class="motion__fold">
+                          <div>
+                            <div class="records__detail" role="row">
+                              <div role="cell">
+                                <p>Measures a page at phone widths and records the proof.</p>
+                                <dl class="manage__facts">
+                                  <div style="display: contents;">
+                                    <dt>Where</dt>
+                                    <dd><span><code>.agents/skills</code>, shared by all worktrees of this project</span></dd>
+                                  </div>
+                                </dl>
+                                <div class="manage__answers">
+                                  <span class="manage__muted">Who uses it</span>
+                                  <button class="manage__dropdown" aria-expanded="false" aria-haspopup="dialog" aria-label="Who uses mobile-layout-check: Tester" type="button">
+                                    <span>Tester</span>
+                                    <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                                  </button>
+                                  <span class="manage__muted">Mode</span>
+                                  <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Mode of mobile-layout-check" type="button">
+                                    <span class="Select__value">Auto</span>
+                                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
                                 </div>
-                              </dl>
-                              <div class="manage__answers">
-                                <span class="manage__muted">Who uses it</span>
-                                <button class="manage__dropdown" aria-expanded="false" aria-haspopup="dialog" aria-label="Who uses mobile-layout-check: Tester" type="button">
-                                  <span>Tester</span>
-                                  <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
-                                </button>
-                                <span class="manage__muted">Mode</span>
-                                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Mode of mobile-layout-check" type="button">
-                                  <span class="Select__value">Auto</span>
-                                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                                </button>
+                                <section class="manage__section" aria-label="A newer version waits for you">
+                                  <header>
+                                    <h3>A newer version waits for you</h3>
+                                    <span class="manage__grow"></span>
+                                    <button class="Button__button Button__primary Button__small" type="button">Use the New Version Everywhere</button>
+                                  </header>
+                                  <div class="manage__diff" style="overflow:hidden" aria-label="What changed" role="group" tabindex="0">
+                                    <section aria-label="SKILL.md">
+                                      <header><span>SKILL.md</span><span class="manage__muted">+3 −1</span></header>
+                                      <div>
+                                        <div><i>12</i><i> </i><code data-keep="">## Widths to measure</code></div>
+                                        <div class="manage__removed"><i>13</i><i>−</i><code data-keep="">- 375 px</code></div>
+                                        <div class="manage__added"><i>13</i><i>+</i><code data-keep="">- 375 px, with the keyboard closed and open</code></div>
+                                        <div class="manage__added"><i>14</i><i>+</i><code data-keep="">- 320 px</code></div>
+                                        <div><i>15</i><i> </i><code data-keep="">- 768 px</code></div>
+                                        <div><i>…</i><i></i><code data-keep=""></code></div>
+                                        <div><i>21</i><i> </i><code data-keep="">Record the run.</code></div>
+                                        <div class="manage__added"><i>22</i><i>+</i><code data-keep="">Fail if a fixed bar covers a button.</code></div>
+                                      </div>
+                                    </section>
+                                  </div>
+                                  <p class="manage__muted">All worktrees switch together. A task that is already running finishes on the version it started with, and says so.</p>
+                                </section>
+                                <section class="manage__section" aria-label="Versions">
+                                  <header>
+                                    <h3>Versions</h3>
+                                    <span class="manage__grow"></span>
+                                    <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="14" width="14"></svg>Roll Back to Version 1</button>
+                                  </header>
+                                  <table class="manage__table">
+                                    <thead>
+                                      <tr>
+                                        <th>Version</th>
+                                        <th>Digest</th>
+                                        <th>Seen</th>
+                                        <th>Note</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      <tr>
+                                        <td><b>3</b></td>
+                                        <td><code>b61f0e2</code></td>
+                                        <td>today 09:02</td>
+                                        <td class="manage__muted">Waits for your review</td>
+                                      </tr>
+                                      <tr>
+                                        <td><b>2</b> <span class="shared-ui__tag shared-ui__tone-success">In use</span></td>
+                                        <td><code>4e7a09c</code></td>
+                                        <td>17 Dec, 16:00</td>
+                                        <td class="manage__muted">Read and approved by you</td>
+                                      </tr>
+                                      <tr>
+                                        <td><b>1</b></td>
+                                        <td><code>d20c5b8</code></td>
+                                        <td>15 Dec, 10:00</td>
+                                        <td class="manage__muted">Found in .agents/skills</td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                </section>
+                                <section class="manage__section" aria-label="Where it applies">
+                                  <header>
+                                    <h3>Where it applies</h3>
+                                    <span class="manage__grow"></span>
+                                  </header>
+                                  <table class="manage__table">
+                                    <tbody>
+                                      <tr>
+                                        <td>New work, in every worktree</td>
+                                        <td data-end=""><b>Version 2</b></td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                </section>
+                                <section class="manage__section" aria-label="Used on">
+                                  <header>
+                                    <h3>Used on</h3>
+                                    <span class="manage__grow"></span>
+                                  </header>
+                                  <p>
+                                    <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Home page" type="button">#38</button>,</span>
+                                    <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>,</span>
+                                    <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button>,</span>
+                                    <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Menu photos load fast" type="button">#45</button>,</span>
+                                    <span class="shared-ui__unit">
+                                      <button class="shared-ui__link shared-ui__whole" aria-description="Phone layout polish" type="button">#46</button>
+                                    </span>
+                                  </p>
+                                  <table class="manage__table">
+                                    <thead>
+                                      <tr>
+                                        <th>When</th>
+                                        <th>Task</th>
+                                        <th>Version it used</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      <tr>
+                                        <td>22 Dec, 10:55</td>
+                                        <td>
+                                          <button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button>
+                                        </td>
+                                        <td><b>2</b> <code>4e7a09c</code></td>
+                                      </tr>
+                                      <tr>
+                                        <td>21 Dec, 15:35</td>
+                                        <td>
+                                          <button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>
+                                        </td>
+                                        <td><b>2</b> <code>4e7a09c</code></td>
+                                      </tr>
+                                      <tr>
+                                        <td>16 Dec, 14:20</td>
+                                        <td>
+                                          <button class="shared-ui__link shared-ui__whole" aria-description="Home page" type="button">#38</button>
+                                        </td>
+                                        <td><b>1</b> <code>d20c5b8</code></td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                  <div style="flex:none;height:17px;list-style:none"></div>
+                                </section>
                               </div>
-                              <section class="manage__section" aria-label="A newer version waits for you">
-                                <header>
-                                  <h3>A newer version waits for you</h3>
-                                  <span class="manage__grow"></span>
-                                  <button class="Button__button Button__primary Button__small" type="button">Use the New Version Everywhere</button>
-                                </header>
-                                <div class="manage__diff" style="overflow:hidden" aria-label="What changed" role="group" tabindex="0">
-                                  <section aria-label="SKILL.md">
-                                    <header><span>SKILL.md</span><span class="manage__muted">+3 −1</span></header>
-                                    <div>
-                                      <div><i>12</i><i> </i><code data-keep="">## Widths to measure</code></div>
-                                      <div class="manage__removed"><i>13</i><i>−</i><code data-keep="">- 375 px</code></div>
-                                      <div class="manage__added"><i>13</i><i>+</i><code data-keep="">- 375 px, with the keyboard closed and open</code></div>
-                                      <div class="manage__added"><i>14</i><i>+</i><code data-keep="">- 320 px</code></div>
-                                      <div><i>15</i><i> </i><code data-keep="">- 768 px</code></div>
-                                      <div><i>…</i><i></i><code data-keep=""></code></div>
-                                      <div><i>21</i><i> </i><code data-keep="">Record the run.</code></div>
-                                      <div class="manage__added"><i>22</i><i>+</i><code data-keep="">Fail if a fixed bar covers a button.</code></div>
-                                    </div>
-                                  </section>
-                                </div>
-                                <p class="manage__muted">All worktrees switch together. A task that is already running finishes on the version it started with, and says so.</p>
-                              </section>
-                              <section class="manage__section" aria-label="Versions">
-                                <header>
-                                  <h3>Versions</h3>
-                                  <span class="manage__grow"></span>
-                                  <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="14" width="14"></svg>Roll Back to Version 1</button>
-                                </header>
-                                <table class="manage__table">
-                                  <thead>
-                                    <tr>
-                                      <th>Version</th>
-                                      <th>Digest</th>
-                                      <th>Seen</th>
-                                      <th>Note</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    <tr>
-                                      <td><b>3</b></td>
-                                      <td><code>b61f0e2</code></td>
-                                      <td>today 09:02</td>
-                                      <td class="manage__muted">Waits for your review</td>
-                                    </tr>
-                                    <tr>
-                                      <td><b>2</b> <span class="shared-ui__tag shared-ui__tone-success">In use</span></td>
-                                      <td><code>4e7a09c</code></td>
-                                      <td>17 Dec, 16:00</td>
-                                      <td class="manage__muted">Read and approved by you</td>
-                                    </tr>
-                                    <tr>
-                                      <td><b>1</b></td>
-                                      <td><code>d20c5b8</code></td>
-                                      <td>15 Dec, 10:00</td>
-                                      <td class="manage__muted">Found in .agents/skills</td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </section>
-                              <section class="manage__section" aria-label="Where it applies">
-                                <header>
-                                  <h3>Where it applies</h3>
-                                  <span class="manage__grow"></span>
-                                </header>
-                                <table class="manage__table">
-                                  <tbody>
-                                    <tr>
-                                      <td>New work, in every worktree</td>
-                                      <td data-end=""><b>Version 2</b></td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                              </section>
-                              <section class="manage__section" aria-label="Used on">
-                                <header>
-                                  <h3>Used on</h3>
-                                  <span class="manage__grow"></span>
-                                </header>
-                                <p>
-                                  <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Home page" type="button">#38</button>,</span>
-                                  <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>,</span>
-                                  <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button>,</span>
-                                  <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Menu photos load fast" type="button">#45</button>,</span>
-                                  <span class="shared-ui__unit">
-                                    <button class="shared-ui__link shared-ui__whole" aria-description="Phone layout polish" type="button">#46</button>
-                                  </span>
-                                </p>
-                                <table class="manage__table">
-                                  <thead>
-                                    <tr>
-                                      <th>When</th>
-                                      <th>Task</th>
-                                      <th>Version it used</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    <tr>
-                                      <td>22 Dec, 10:55</td>
-                                      <td>
-                                        <button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button>
-                                      </td>
-                                      <td><b>2</b> <code>4e7a09c</code></td>
-                                    </tr>
-                                    <tr>
-                                      <td>21 Dec, 15:35</td>
-                                      <td>
-                                        <button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>
-                                      </td>
-                                      <td><b>2</b> <code>4e7a09c</code></td>
-                                    </tr>
-                                    <tr>
-                                      <td>16 Dec, 14:20</td>
-                                      <td>
-                                        <button class="shared-ui__link shared-ui__whole" aria-description="Home page" type="button">#38</button>
-                                      </td>
-                                      <td><b>1</b> <code>d20c5b8</code></td>
-                                    </tr>
-                                  </tbody>
-                                </table>
-                                <div style="flex:none;height:17px;list-style:none"></div>
-                              </section>
                             </div>
                           </div>
                         </div>
                       </div>
+                      <div style="flex:none;height:150px;list-style:none"></div>
                     </div>
-                    <div style="flex:none;height:150px;list-style:none"></div>
                   </div>
+                  <div style="flex:none;height:34px;list-style:none"></div>
                 </div>
-                <div style="flex:none;height:34px;list-style:none"></div>
               </div>
             </div>
           </div>

@@ -92,6 +92,11 @@
 .newProject__fieldSelect {
   max-width: 100%;
 }
+.newProject__parentSelect {
+  width: 220px;
+  max-width: 100%;
+  justify-self: start;
+}
 .newProject__hint, .newProject__fieldHint {
   color: var(--fg-subtle);
   font-size: var(--fs-small);

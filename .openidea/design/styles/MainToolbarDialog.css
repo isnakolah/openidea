@@ -91,6 +91,9 @@
   border-left: 1px solid var(--border);
   margin: 0 var(--space-1);
 }
+.MainToolbarDialog__toolbarSpacer {
+  flex: 1;
+}
 .MainToolbarDialog__listSeparator {
   flex: 1;
   height: 1px;

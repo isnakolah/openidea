@@ -23,126 +23,128 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody" style="overflow:hidden">
-    <div class="AgentPolicy__body" aria-label="Permissions" role="region">
-      <div class="components-Form__formGroup AgentPolicy__alignedForm">
-        <section class="components-Form__section" aria-label="Default Approval Mode">
-          <div class="components-Form__sectionTitle"><span>Default Approval Mode</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="components-Form__row">
-              <label class="components-Form__label"><span>New tasks start</span></label>
-              <div class="components-Form__control">
-                <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="New tasks start" type="button">
-                  <span class="Select__value">Without asking for approval</span>
-                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                </button>
-              </div>
-              <div class="components-Form__hint">Controls whether agents pause to ask before running shell commands or tools.</div>
-            </div>
-          </div>
-        </section>
-        <section class="components-Form__section" aria-label="Claude Code">
-          <div class="components-Form__sectionTitle"><span>Claude Code</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                  </span>
-                </span>
-                <span class="Checkbox__label"><span>Work through the IDE</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">
-                New Claude Code tasks keep their own read and search tools, but edit, build, test and prepare the commit only through the IDE, where you watch each step. You press Commit. A task in a worktree moves the window you follow it in onto its worktree. Other agents are not affected. Applies to tasks started after the change.
-              </div>
-            </div>
-          </div>
-        </section>
-        <section class="components-Form__section" aria-label="Builds and Tests">
-          <div class="components-Form__sectionTitle"><span>Builds and Tests</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="components-Form__row components-Form__toggleRow">
-              <label class="Checkbox__row">
-                <span class="Checkbox__boxWrap">
-                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                  </span>
-                </span>
-                <span class="Checkbox__label"><span>Run builds and tests in the IDE</span></span>
-              </label>
-              <div class="components-Form__hint components-Form__toggleHint">
-                Builds, tests and runs an agent starts in its shell open in the Run tool window, through the matching run configuration when there is one. The agent still gets their output and exit code. Applies to tasks started after the change.
-              </div>
-            </div>
-          </div>
-        </section>
-        <section class="components-Form__section" aria-label="Command Rules">
-          <div class="components-Form__sectionTitle"><span>Command Rules</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
-          <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
-            <div class="AgentPolicy__notice" role="status">
-              <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="14" width="14"></svg>
-              <span>Command rules are skipped while new tasks start without asking for approval. Switch above to “Asking for approval” to enforce these patterns.</span>
-            </div>
-            <div class="AgentPolicy__rulesGrid AgentPolicy__rulesBypassed">
-              <section class="AgentPolicy__ruleColumn" aria-label="Allowed Commands">
-                <h4 class="AgentPolicy__ruleTitle">Allowed Commands</h4>
-                <p class="AgentPolicy__hint">Run without asking, with or without extra arguments.</p>
-                <div class="components-Form__globEditor">
-                  <div class="components-Form__listToolbar" role="toolbar">
-                    <button class="Button__iconButton Button__is-small" aria-label="Add" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                    <button class="Button__iconButton Button__is-small" aria-label="Remove" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                    <button class="Button__iconButton Button__is-small" aria-label="Edit" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                  </div>
-                  <ul class="components-Form__globList" style="overflow:hidden" aria-label="Allowed commands" role="listbox" tabindex="0">
-                    <li class="components-Form__globEmpty">No allowed commands</li>
-                  </ul>
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody" style="overflow:hidden">
+      <div class="AgentPolicy__body" aria-label="Permissions" role="region">
+        <div class="components-Form__formGroup AgentPolicy__alignedForm">
+          <section class="components-Form__section" aria-label="Default Approval Mode">
+            <div class="components-Form__sectionTitle"><span>Default Approval Mode</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="components-Form__row">
+                <label class="components-Form__label"><span>New tasks start</span></label>
+                <div class="components-Form__control">
+                  <button class="Select__trigger Select__framed components-Form__select" aria-expanded="false" aria-haspopup="listbox" aria-label="New tasks start" type="button">
+                    <span class="Select__value">Without asking for approval</span>
+                    <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                  </button>
                 </div>
-              </section>
-              <section class="AgentPolicy__ruleColumn" aria-label="Blocked Commands">
-                <h4 class="AgentPolicy__ruleTitle">Blocked Commands</h4>
-                <p class="AgentPolicy__hint">Always rejected, even when allowed. Supports * and ? wildcards.</p>
-                <div class="components-Form__globEditor">
-                  <div class="components-Form__listToolbar" role="toolbar">
-                    <button class="Button__iconButton Button__is-small" aria-label="Add" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                    <button class="Button__iconButton Button__is-small" aria-label="Remove" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                    <button class="Button__iconButton Button__is-small" aria-label="Edit" disabled="" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                  </div>
-                  <ul class="components-Form__globList" style="overflow:hidden" aria-label="Blocked commands" role="listbox" tabindex="0">
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">rm -rf *</span></li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">rm -rf /</span></li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">mkfs*</span></li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">dd *</span></li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option">
-                      <span class="components-Form__globText">:(){ :|:&amp; };:</span>
-                    </li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">shutdown*</span></li>
-                    <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">reboot*</span></li>
-                  </ul>
-                </div>
-              </section>
+                <div class="components-Form__hint">Controls whether agents pause to ask before running shell commands or tools.</div>
+              </div>
             </div>
-            <p class="AgentPolicy__hint AgentPolicy__rulesFootnote">Commands with substitutions, redirections or variable assignments always ask.</p>
-          </div>
-        </section>
-      </div>
-      <div class="AgentPolicy__footerNote">
-        IDE MCP Server tool confirmation is configured in
-        <button class="AgentPolicy__link" type="button">Agents › MCP › IDE Server</button>
+          </section>
+          <section class="components-Form__section" aria-label="Claude Code">
+            <div class="components-Form__sectionTitle"><span>Claude Code</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
+                  </span>
+                  <span class="Checkbox__label"><span>Work through the IDE</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">
+                  New Claude Code tasks keep their own read and search tools, but edit, build, test and prepare the commit only through the IDE, where you watch each step. You press Commit. A task in a worktree moves the window you follow it in onto its worktree. Other agents are not affected. Applies to tasks started after the change.
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="components-Form__section" aria-label="Builds and Tests">
+            <div class="components-Form__sectionTitle"><span>Builds and Tests</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="components-Form__row components-Form__toggleRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
+                  </span>
+                  <span class="Checkbox__label"><span>Run builds and tests in the IDE</span></span>
+                </label>
+                <div class="components-Form__hint components-Form__toggleHint">
+                  Builds, tests and runs an agent starts in its shell open in the Run tool window, through the matching run configuration when there is one. The agent still gets their output and exit code. Applies to tasks started after the change.
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="components-Form__section" aria-label="Command Rules">
+            <div class="components-Form__sectionTitle"><span>Command Rules</span><span class="components-Form__sectionRule" aria-hidden="true"></span></div>
+            <div class="components-Form__formGroup components-Form__stackFields components-Form__sectionBody">
+              <div class="AgentPolicy__notice" role="status">
+                <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="14" width="14"></svg>
+                <span>Command rules are skipped while new tasks start without asking for approval. Switch above to “Asking for approval” to enforce these patterns.</span>
+              </div>
+              <div class="AgentPolicy__rulesGrid AgentPolicy__rulesBypassed">
+                <section class="AgentPolicy__ruleColumn" aria-label="Allowed Commands">
+                  <h4 class="AgentPolicy__ruleTitle">Allowed Commands</h4>
+                  <p class="AgentPolicy__hint">Run without asking, with or without extra arguments.</p>
+                  <div class="components-Form__globEditor">
+                    <div class="components-Form__listToolbar" role="toolbar">
+                      <button class="Button__iconButton Button__is-small" aria-label="Add" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Remove" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Edit" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                    <ul class="components-Form__globList" style="overflow:hidden" aria-label="Allowed commands" role="listbox" tabindex="0">
+                      <li class="components-Form__globEmpty">No allowed commands</li>
+                    </ul>
+                  </div>
+                </section>
+                <section class="AgentPolicy__ruleColumn" aria-label="Blocked Commands">
+                  <h4 class="AgentPolicy__ruleTitle">Blocked Commands</h4>
+                  <p class="AgentPolicy__hint">Always rejected, even when allowed. Supports * and ? wildcards.</p>
+                  <div class="components-Form__globEditor">
+                    <div class="components-Form__listToolbar" role="toolbar">
+                      <button class="Button__iconButton Button__is-small" aria-label="Add" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Remove" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Edit" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                    <ul class="components-Form__globList" style="overflow:hidden" aria-label="Blocked commands" role="listbox" tabindex="0">
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">rm -rf *</span></li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">rm -rf /</span></li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">mkfs*</span></li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">dd *</span></li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option">
+                        <span class="components-Form__globText">:(){ :|:&amp; };:</span>
+                      </li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">shutdown*</span></li>
+                      <li class="components-Form__globRow components-Form__globMono" aria-selected="false" role="option"><span class="components-Form__globText">reboot*</span></li>
+                    </ul>
+                  </div>
+                </section>
+              </div>
+              <p class="AgentPolicy__hint AgentPolicy__rulesFootnote">Commands with substitutions, redirections or variable assignments always ask.</p>
+            </div>
+          </section>
+        </div>
+        <div class="AgentPolicy__footerNote">
+          IDE MCP Server tool confirmation is configured in
+          <button class="AgentPolicy__link" type="button">Agents › MCP › IDE Server</button>
+        </div>
       </div>
     </div>
   </div>

@@ -117,7 +117,10 @@
     display: inline-flex;
   }
 }
-.TaskHeader__header [data-folded]:not([data-chip]), .TaskHeader__views:not(:has(> :not([data-folded]))) {
+.TaskHeader__header [data-folded]:not([data-chip]) {
+  display: none;
+}
+.TaskHeader__views:not(:has(> :not([data-folded]))) {
   display: none;
 }
 .TaskHeader__header > [data-chip][data-folded] [data-status] > :last-child {

@@ -39,6 +39,10 @@
   flex: 1;
   min-height: 0;
 }
+.CommitView__commitSplit {
+  flex: 1;
+  min-height: calc(120px + 1px + 120px);
+}
 .CommitView__changesPanel {
   overflow: hidden !important;
 }
@@ -237,10 +241,17 @@
   --pad: var(--space-2);
   flex: 1;
   min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-block: 1px solid var(--border);
   color: var(--fg-editor);
   line-height: var(--lh-code);
   background: linear-gradient(var(--border), var(--border)) calc(var(--pad) + var(--guide)) 0 / 1px 100% no-repeat, var(--bg-editor);
+}
+.CommitView__message > .cm-editor {
+  flex: 1;
+  min-height: 0;
 }
 .CommitView__message > .cm-editor.cm-focused {
   outline: none;

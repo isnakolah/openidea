@@ -39,49 +39,51 @@
       </button>
     </span>
   </div>
-  <div class="SettingsDialog__pageBody SettingsDialog__pageBodyBleed">
-    <div class="AgentMasterDetail__page">
-      <div class="AgentMasterDetail__splitWrap">
-        <div class="Splitter__group" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
-          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 40 1 0px; overflow: visible;" data-panel="true">
-            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
-              <div class="AgentMasterDetail__listPane">
-                <div class="AgentMasterDetail__listToolbar">
-                  <div class="AgentMasterDetail__toolbarRow">
-                    <div class="Input__searchField Input__framed AgentMasterDetail__searchField">
-                      <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
-                      <input class="Input__searchInput" aria-label="Search agent plugins" placeholder="Search installed plugins...">
+  <div class="SettingsDialog__pageViewport">
+    <div class="SettingsDialog__pageBody SettingsDialog__pageBodyBleed">
+      <div class="AgentMasterDetail__page">
+        <div class="AgentMasterDetail__splitWrap">
+          <div class="Splitter__group" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+            <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 40 1 0px; overflow: visible;" data-panel="true">
+              <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+                <div class="AgentMasterDetail__listPane">
+                  <div class="AgentMasterDetail__listToolbar">
+                    <div class="AgentMasterDetail__toolbarRow">
+                      <div class="Input__searchField Input__framed AgentMasterDetail__searchField">
+                        <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                        <input class="Input__searchInput" aria-label="Search agent plugins" placeholder="Search installed plugins...">
+                      </div>
+                      <button class="Button__iconButton Button__is-normal" aria-label="Install Plugin…" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-normal" aria-haspopup="menu" aria-label="Plugin options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
                     </div>
-                    <button class="Button__iconButton Button__is-normal" aria-label="Install Plugin…" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
-                    <button class="Button__iconButton Button__is-normal" aria-haspopup="menu" aria-label="Plugin options" title="" type="button">
-                      <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
-                    </button>
                   </div>
-                </div>
-                <div class="AgentMasterDetail__listScroll" style="overflow:hidden">
-                  <div class="AgentMasterDetail__emptyList">No agent plugins found.</div>
+                  <div class="AgentMasterDetail__listScroll" style="overflow:hidden">
+                    <div class="AgentMasterDetail__emptyList">No agent plugins found.</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-          <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="agent-plugins-installed" aria-orientation="vertical" aria-valuemax="56" aria-valuemin="18.519" aria-valuenow="40" data-separator="inactive" role="separator" tabindex="0">
-          </div>
-          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 60 1 0px; overflow: visible;" data-panel="true">
-            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
-              <div class="AgentMasterDetail__detailPane" style="overflow:hidden">
-                <div class="Feedback__empty" style="overflow:hidden">
-                  <div class="Feedback__emptyTitle">No plugin selected</div>
+            <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="agent-plugins-installed" aria-orientation="vertical" aria-valuemax="56" aria-valuemin="18.519" aria-valuenow="40" data-separator="inactive" role="separator" tabindex="0">
+            </div>
+            <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 60 1 0px; overflow: visible;" data-panel="true">
+              <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+                <div class="AgentMasterDetail__detailPane" style="overflow:hidden">
+                  <div class="Feedback__empty" style="overflow:hidden">
+                    <div class="Feedback__emptyTitle">No plugin selected</div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-      <div class="AgentMasterDetail__footerNote">
-        <svg class="icons__icon" data-icon="info" aria-hidden="true" height="12" width="12"></svg>
-        <span>Plugin changes apply immediately.</span>
+        <div class="AgentMasterDetail__footerNote">
+          <svg class="icons__icon" data-icon="info" aria-hidden="true" height="12" width="12"></svg>
+          <span>Plugin changes apply immediately.</span>
+        </div>
       </div>
     </div>
   </div>

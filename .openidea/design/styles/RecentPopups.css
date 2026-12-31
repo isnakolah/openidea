@@ -152,6 +152,7 @@
 }
 .RecentPopups__current {
   font-style: italic;
+  padding-right: 2px;
 }
 .RecentPopups__fileName, .RecentPopups__locationName {
   flex: 0 1 auto;
