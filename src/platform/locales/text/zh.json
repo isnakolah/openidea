@@ -8052,7 +8052,6 @@
   "{count} file to review": "{count} 个文件待审阅",
   "{count} files to review": "{count} 个文件待审阅",
   "Go to the next agent change waiting for Keep or Undo": "转到下一处等待保留或撤销的代理更改",
-  "Agent Changes to Review": "待审阅的代理更改",
   "Log tag": "日志标签",
   "App package or mine": "应用包名或 mine",
   "Whole log line": "整行日志",
@@ -26848,5 +26847,6 @@
   "Stop Listening for PHP Debug Connections": "停止监听 PHP 调试连接",
   "Cannot listen for PHP debug connections": "无法监听 PHP 调试连接",
   "PHP Debug Connections": "PHP 调试连接",
-  "Insert type placeholders in the documentation comment stub": "在文档注释存根中插入类型占位符"
+  "Insert type placeholders in the documentation comment stub": "在文档注释存根中插入类型占位符",
+  "Open conversations": "打开的对话"
 }

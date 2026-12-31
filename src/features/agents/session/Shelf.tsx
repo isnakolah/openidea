@@ -12,6 +12,7 @@ import { editorService } from "@/workbench/contributions";
 import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { acceptTaskFile, openChangeDiff, openRecordedChangeDiff, rollbackTaskFile } from "./ChangesTab";
+import { ReviewCount } from "../review/ReviewCount";
 import { PlanBars, PlanSteps } from "./PlanSteps";
 import { changeSignature, editCounts, markReviewed, useReviewed } from "./reviewed";
 import styles from "./Shelf.module.css";
@@ -41,6 +42,7 @@ export function Shelf({
   const [drawer, setDrawer] = useState<"plan" | "files" | "recorded" | null>(null);
   const reviewed = useReviewed((s) => s.byTask.get(task.id) ?? NONE);
   const edits = useMemo(() => editCounts(entries), [entries]);
+  const paths = useMemo(() => new Set([...changes, ...recorded].map((c) => c.path)), [changes, recorded]);
   const plan = entries?.findLast((e): e is Extract<AgentEntry, { type: "plan" }> => e.type === "plan");
   const steps = plan?.items ?? [];
   const done = steps.filter((i) => i.status === "completed").length;
@@ -143,6 +145,7 @@ export function Shelf({
             disabled
           />
         )}
+        <ReviewCount paths={paths} className={styles.item} />
         {(changes.length > 0 || commits.length > 0 || recorded.length > 0) && (
           <button type="button" className={clsx(styles.item, styles.review)} onClick={review}>
             {started ? tx("Next File") : tx("Review")}

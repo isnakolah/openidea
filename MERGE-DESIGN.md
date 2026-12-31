@@ -9,12 +9,16 @@ settle the case.
 
 ## Open
 
-- **M11-A1 Chat tabs in the Agents window:** upstream (#15378) keeps every open conversation as a tab in its Agents tool window, draggable to and from the editor. It is built on upstream's `sessionLocation` and its own tool window, which we removed, so it is left out (our window shows one conversation under the list); `e2e/agentsDock.spec.ts` keeps our tests. Should open conversations become tabs, in a design of ours?
-- **M11-A2 Files-to-review count:** upstream's status-bar item "N files to review" (#15384) is registered; it shows only while Review Edits in the editor has pending files and leads to the next one. Our "the top acts, the bottom tells" moved agent status out of the bottom bar. Keep it there, move it, or drop it?
-- **M11-A3 Keep / Rollback per file in Changes:** upstream's Rollback… and Keep on each file header of a local task's combined diff, a Kept check in the tree, and folding of kept files (#15187) are wired into our Changes tab. Its warning when a rollback would discard another task's edits also guards the Shelf. Keep the per-file buttons?
-- **M11-W1 New project on an SSH host:** upstream's "Create in:" choice (#14681: this computer, WSL, each SSH configuration) is ported into our `TemplatePane` as a row above Name, in the New Project window only. Keep it there, or move creating on a host under our Remote › SSH kind?
+None.
 
 ---
+
+## Settled (2026-12-31)
+
+- **M11-A1:** open conversations show as tabs over the Agents window's conversation, in the order they were opened, once two are open (`place/openTabs.ts`). Closing the shown tab shows its neighbour; the last one stays. Upstream's own tool-window tabs, which need its editor-or-tool-window choice, are not taken.
+- **M11-A2:** the "N files to review" count sits on the task's Shelf, beside Review, and counts only that task's files (`review/ReviewCount.tsx`); upstream's status-bar item is removed.
+- **M11-A3:** upstream's per-file Keep and Rollback on the Changes diff headers stay.
+- **M11-W1:** upstream's "Create in" (this computer, WSL, an SSH configuration) stays a row of the template form, above Name.
 
 ## Settled (2026-12-30)
 
