@@ -401,7 +401,7 @@ Tests after it:
 - Browsers at 03b8b27e43, the specs of the factory, the canvas, the agents and seven fitted ones: 1,653 passed, 70 failed;
   repeated, 1 passed and 69 failed. 54 of the 69 were red at 210815eda4. The other 15 are upstream's tests of pages that differ
   here.
-- Those 15 and three older ones were fitted afterwards, in the merge of fix/upstream-tests-2 and in f9b4308d59. The two specs they
+- Those 15 and four of the 54 were fitted afterwards, in the merge of fix/upstream-tests-2 and in f9b4308d59. The two specs they
   are in pass whole at f9b4308d59, 81 of 81 in Chromium and WebKit. The other specs were not repeated there.
 - Follow no longer throws for a task that names no agent. This came after the build.
 
