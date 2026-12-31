@@ -4,6 +4,7 @@ import { tx } from "@/platform/i18n";
 import { lazyComponent, type MenuItem } from "@/ui";
 import {
   maybeAgentsService,
+  provideFlowTests,
   registerCommitNotice,
   registerDebugNotice,
   registerEditorKind,
@@ -50,6 +51,7 @@ import {
 import { currentCoverage, entries, installApi, useApi } from "./project";
 import { installProposals } from "./proposals";
 import { installReload } from "./reload";
+import { flowTests } from "./flowTests";
 import { installRuns } from "./runs";
 import { followFlow } from "./saveTest";
 import { runAllFlows } from "./send";
@@ -65,6 +67,12 @@ import { ChatItems } from "./ui/ChatItems";
 import { ApiStatus } from "./ui/ApiStatus";
 import { withEndpoints } from "./ui/withEndpoints";
 import { useFormShown } from "./view";
+
+/** The Tests window lists the flows with the tests. */
+function provideWindowFlows(): () => void {
+  provideFlowTests(flowTests);
+  return () => provideFlowTests(undefined);
+}
 
 const pathOf = (data: unknown) => (data as { path?: string } | undefined)?.path ?? "";
 const flowTitle = (path: string) =>
@@ -137,6 +145,7 @@ export function activateApi(): () => void {
     registerListedEndpoints(),
     installApi(),
     installRuns(),
+    provideWindowFlows(),
     installReload(),
     installUpkeep(),
     installAgentRequests(),

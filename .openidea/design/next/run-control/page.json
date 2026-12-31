@@ -1,0 +1,18 @@
+{
+  "title": "Run control",
+  "place": 20,
+  "frames": [
+    {
+      "id": "every-state",
+      "title": "Every state",
+      "caption": "The x and the dots sit on the icon, so the name keeps its room. Costs a glance: the exit code is in the tooltip.",
+      "x": 0,
+      "y": 0,
+      "width": 980,
+      "height": 420,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

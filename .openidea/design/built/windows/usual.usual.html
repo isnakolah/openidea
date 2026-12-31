@@ -15,7 +15,7 @@
         <div class="TitleBar__item" data-title-item="run.widget">
           <div class="ToolbarGroup__group RunControl__control" aria-label="Run" data-run-control="" role="group">
             <button class="BarButton__button BarButton__title RunControl__chooser" aria-expanded="false" aria-haspopup="dialog" aria-label="Run/Debug Configurations" data-toolbar-icon-dropdown="" type="button">
-              <span class="RunControl__mark"><span class="RunControl__ring" aria-hidden="true"></span></span>
+              <span class="RunControl__kind"><svg class="icons__icon" data-icon="file-config" aria-hidden="true" height="16" width="16"></svg></span>
               <span class="ToolbarGroup__name" data-toolbar-label="fixed">Select Configuration</span>
               <svg class="icons__icon RunControl__chevron ToolbarGroup__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
             </button>
@@ -25,22 +25,6 @@
             </button>
             <button class="Button__iconButton Button__is-large RunControl__button" aria-keyshortcuts="⌃D" aria-label="Debug" disabled="" title="" type="button">
               <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
-            </button>
-            <button class="Button__iconButton Button__is-large RunControl__button RunControl__stop" aria-keyshortcuts="⌘F2" aria-label="Stop" disabled="" title="" type="button">
-              <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
-            </button>
-          </div>
-        </div>
-        <div class="TitleBar__item" data-title-item="agents.newTask">
-          <div class="ToolbarGroup__group SessionWidget__control" aria-label="Agents" role="group">
-            <button class="BarButton__button BarButton__title SessionWidget__widget" aria-expanded="false" aria-haspopup="dialog" aria-label="Choose a conversation. Agents" data-toolbar-icon-dropdown="" type="button">
-              <span class="SessionWidget__icon"><svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg></span>
-              <span class="ToolbarGroup__name" data-toolbar-label="fixed">Agents</span>
-              <svg class="icons__icon SessionWidget__chevron ToolbarGroup__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
-            </button>
-            <span class="ToolbarGroup__divider" aria-hidden="true"></span>
-            <button class="Button__iconButton Button__is-normal SessionWidget__plus" aria-keyshortcuts="⇧⌘I" aria-label="New" title="" type="button">
-              <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
             </button>
           </div>
         </div>
@@ -155,7 +139,7 @@
                           <div class="Tree__tree Scrollbar__hideNative Scrollbar__hideNativeHorizontal" style="overflow:hidden" aria-label="Project" aria-multiselectable="true" role="tree" tabindex="0">
                             <div class="Tree__sizer" style="height: 224px;">
                               <div class="Tree__row Tree__wideRow" style="top: 4px; height: 24px; padding-left: calc(0px + 0 * var(--tree-indent, 18px));" aria-expanded="true" aria-level="1" aria-posinset="1" aria-selected="false" aria-setsize="1" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
                                 <span class="ProjectView__content" title="/dev/acme-api">
                                   <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="module" aria-hidden="true" height="16" width="16"></svg></span>
                                   <span class="ProjectView__labelGroup">
@@ -165,7 +149,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow Tree__tinted" style="top: 28px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px)); --row-tint: var(--vcs-ignored);" aria-expanded="false" aria-level="2" aria-posinset="1" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack">
                                     <svg class="icons__icon ProjectView__icon ProjectView__faded" data-icon="folder-excluded" aria-hidden="true" height="16" width="16"></svg>
@@ -176,7 +160,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow Tree__tinted" style="top: 52px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px)); --row-tint: var(--vcs-ignored);" aria-expanded="false" aria-level="2" aria-posinset="2" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack">
                                     <svg class="icons__icon ProjectView__icon ProjectView__faded" data-icon="folder-excluded" aria-hidden="true" height="16" width="16"></svg>
@@ -187,7 +171,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow" style="top: 76px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-expanded="false" aria-level="2" aria-posinset="3" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg></span>
                                   <span class="ProjectView__labelGroup">
@@ -196,7 +180,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow" style="top: 100px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="4" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="Tree__chevron"></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-ignored" aria-hidden="true" height="16" width="16"></svg></span>
                                   <span class="ProjectView__labelGroup">
@@ -205,7 +189,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow Tree__selected Tree__lead" style="top: 124px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="5" aria-selected="true" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="Tree__chevron"></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-tsx" aria-hidden="true" height="16" width="16"></svg></span>
                                   <span class="ProjectView__labelGroup">
@@ -214,7 +198,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow" style="top: 148px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="6" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="Tree__chevron"></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack">
                                     <svg class="icons__icon ProjectView__icon" data-icon="file-gradle-kts" aria-hidden="true" height="16" width="16"></svg>
@@ -225,7 +209,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow" style="top: 172px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="7" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="Tree__chevron"></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-md" aria-hidden="true" height="16" width="16"></svg></span>
                                   <span class="ProjectView__labelGroup">
@@ -234,7 +218,7 @@
                                 </span>
                               </div>
                               <div class="Tree__row Tree__wideRow" style="top: 196px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="8" aria-selected="false" aria-setsize="8" role="treeitem">
-                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="Tree__chevron"></span>
                                 <span class="ProjectView__content">
                                   <span class="ProjectView__iconStack">
                                     <svg class="icons__icon ProjectView__icon" data-icon="file-gradle-kts" aria-hidden="true" height="16" width="16"></svg>
@@ -290,7 +274,7 @@
                       <div class="view-EditorArea__content" role="tabpanel">
                         <div class="view-EditorArea__host BackgroundImage__editor">
                           <div class="view-EditorArea__editorMount">
-                            <div class="cm-editor cm-focused cm__base cm__light cm__26f191 cm__dc299b cm__de6e87 cm__edebdc cm__3ab4eb cm__c265cc cm__9a4fde cm__4ee698 cm__b676cc cm__2e3b12 cm__40c894 cm-openidea-hideGutter-lambda cm-openidea-withOverview" style="--cm-corner-inset: 28px;" data-language="TSX">
+                            <div class="cm-editor cm-focused cm__base cm__light cm__26f191 cm__dc299b cm__de6e87 cm__edebdc cm__3ab4eb cm__8966ee cm__9a4fde cm__4ee698 cm__b676cc cm__2e3b12 cm__40c894 cm-openidea-hideGutter-lambda cm-openidea-withOverview" style="--cm-corner-inset: 28px;" data-language="TSX">
                               <div class="cm-scroller" style="--openidea-space: 8px;overflow:hidden">
                                 <div class="cm-gutters cm-gutters-before" style="min-height: 154px; position: sticky;" aria-hidden="true">
                                   <div class="cm-gutter cm-lineNumbers">

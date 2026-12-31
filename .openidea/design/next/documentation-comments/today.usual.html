@@ -1,0 +1,14 @@
+<div class="docread__ed">
+  <div class="docread__doc docread__today">
+    <div class="docread__title">Add an order to a shop</div>
+    <div>Creates the order with the customer’s own address and an optional discount, and returns it with its URL in <code>Location</code>. The order starts as a draft: confirm it with <a><code>OrderConfirmCommand</code></a>. Needs a member of the shop, or an admin: anyone else gets a <a>403</a>. Another shop is a <a>404</a>, as one that doesn’t exist.</div>
+    <div class="docread__rows">
+      <span class="docread__label">Params</span>
+      <span><code>shopId</code> — The shop it is placed in.</span>
+      <span class="docread__label">Returns</span>
+      <span>The order, with its number.</span>
+    </div>
+    <div class="docread__from">From <a>IOrderEndpoint.Add</a></div>
+  </div>
+  <div><span class="docread__k">public</span>&nbsp;<span class="docread__t">Task</span>&nbsp;<span class="docread__f">Add</span>(Guid&nbsp;shopId)</div>
+</div>

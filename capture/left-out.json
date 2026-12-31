@@ -174,7 +174,6 @@
   "file:src/features/agents/session/Stream.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/agents/session/toolEntries.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/agents/sessions/ResumeActions.tsx": "later: its dialog, popup or menu has no recipe yet.",
-  "file:src/features/agents/sessions/SessionWidget.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/agents/sessions/SessionsPopup.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/agents/sessions/TicketPicker.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/analysis/DuplicatesView.tsx": "later: its dialog, popup or menu has no recipe yet.",

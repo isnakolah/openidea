@@ -1,0 +1,21 @@
+{
+  "title": "Inherited docs",
+  "place": 10,
+  "frames": [
+    {
+      "id": "inherited-docs",
+      "title": "Inherited docs",
+      "caption": "The comment that is inherited shows in place of the tag, with where it comes from. Costs a lookup of the base member when the file opens.",
+      "x": 0,
+      "y": 0,
+      "width": 760,
+      "height": 300,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "with-text-of-its-own", "title": "With text of its own" },
+        { "id": "nothing-found", "title": "Nothing found" },
+        { "id": "today", "title": "Today" }
+      ]
+    }
+  ]
+}

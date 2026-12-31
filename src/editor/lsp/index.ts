@@ -71,6 +71,7 @@ import {
   recursionGutter,
   lambdaGutter,
   phpInheritDoc,
+  inheritedDocComments,
   springBeanGutter,
   PYTHON_CREATE_TEST_DIALOG_ID,
 } from "@/editor/navigation";
@@ -292,6 +293,7 @@ export function activate(): () => void {
     registerEditorContribution({ id: "lsp.recursiveCalls", order: 61, extensions: recursionGutter }),
     registerEditorContribution({ id: "lsp.lambdas", order: 62, extensions: lambdaGutter }),
     registerEditorContribution({ id: "lsp.phpInheritDoc", order: 63, extensions: phpInheritDoc }),
+    registerEditorContribution({ id: "lsp.inheritedDocs", order: 63, extensions: inheritedDocComments }),
     // After the templates (order 90): live template / postfix expansion keeps ⇥ first.
     registerEditorContribution({
       id: "lsp.parameterTab",

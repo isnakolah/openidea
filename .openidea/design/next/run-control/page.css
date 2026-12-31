@@ -1,0 +1,84 @@
+.runctl__sheet {
+  padding: var(--space-4);
+  background: var(--bg-frame);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  display: grid;
+  gap: var(--space-3);
+  height: 100%;
+  box-sizing: border-box;
+  align-content: start;
+}
+.runctl__row {
+  display: grid;
+  grid-template-columns: 170px 320px 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+.runctl__why {
+  color: var(--fg-secondary);
+}
+.runctl__group {
+  height: 30px;
+}
+.runctl__chooser {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  gap: var(--space-2);
+}
+.runctl__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.runctl__port {
+  flex: none;
+  padding: 0 var(--space-1);
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.runctl__kind {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-icon);
+}
+.runctl__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg-frame);
+}
+.runctl__running {
+  background: var(--success);
+}
+.runctl__paused {
+  background: var(--warning);
+}
+.runctl__failed {
+  right: -6px;
+  bottom: -5px;
+  width: 11px;
+  height: 11px;
+  background: var(--bg-frame);
+  box-shadow: none;
+  color: var(--danger);
+}
+.runctl__failed svg {
+  flex: none;
+  color: var(--danger);
+  stroke-width: 2;
+}

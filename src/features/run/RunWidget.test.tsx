@@ -120,6 +120,7 @@ it("attaches when the Unity configuration is debugged", async () => {
 
 /** What runs besides the selection, as the title bar shows it. */
 const others = () => document.querySelector<HTMLButtonElement>("[data-run-others]");
+const failure = () => document.querySelector<HTMLButtonElement>("[data-run-failure]");
 const slot = () => document.querySelector<HTMLButtonElement>("[data-run-slot]");
 /** The chooser's name: the configuration, then its kind. */
 const shell = (name: string) => `${name} · Shell Script`;
@@ -139,26 +140,32 @@ it("stops only the selected configuration among several running sessions, and co
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
 });
 
-it("keeps Run, Debug and Stop in place whatever the state", () => {
+it("shows Stop only with something to stop, before Run and Debug", () => {
   render(<RunWidget />);
   const group = screen.getByRole("group", { name: "Run" });
-  // Run, Debug and Stop, whether or not the slot shows.
   const shape = () =>
     within(group)
       .getAllByRole("button")
-      .filter((b) => !b.matches("[data-run-chooser], [data-run-slot]")).length;
-  expect(shape()).toBe(3);
-  expect(within(group).getByRole("button", { name: "Stop" })).toBeDisabled();
-  for (const status of ["starting", "running", "stopping", "failed", "finished"] as const) {
+      .filter((b) => !b.matches("[data-run-chooser], [data-run-slot], [data-run-failure]"))
+      .map((b) => b.getAttribute("aria-label")!.split(" ")[0]);
+  expect(shape()).toEqual(["Run", "Debug"]);
+  for (const [status, first] of [
+    ["running", "Stop"],
+    ["stopping", "Kill"],
+  ] as const) {
     act(() => useRun.setState({ sessions: [{ ...run(app), status }] }));
-    expect(shape()).toBe(3);
+    expect(shape()).toHaveLength(3);
+    expect(shape()[0]).toBe(first);
+  }
+  for (const status of ["failed", "finished"] as const) {
+    act(() => useRun.setState({ sessions: [{ ...run(app), status }] }));
+    expect(shape()).toEqual(["Run", "Debug"]);
   }
   act(() => {
     useRun.setState({ sessions: [] });
     useDebugRunSessions.setState({ sessions: [{ ...debug(app), paused: true }] });
   });
-  expect(shape()).toBe(3);
-  expect(within(group).getByRole("button", { name: "Resume Program" })).toBeEnabled();
+  expect(shape()).toEqual(["Stop", "Resume", "Debug"]);
   expect(within(group).getByRole("button", { name: `Debug '${app.name}'` })).toHaveAttribute("aria-pressed", "true");
   expect(slot()).toHaveTextContent("Paused");
 });
@@ -167,8 +174,9 @@ it("says how the last run ended when it failed, not when it was stopped, and sho
   const ended = { ...run(app), status: "finished" as const, exitCode: 134, endedAt: 2 };
   useRun.setState({ sessions: [ended] });
   render(<RunWidget />);
-  expect(slot()).toHaveTextContent("Exit 134");
-  expect(slot()).toHaveAccessibleName("Exit 134 · Show Log");
+  expect(slot()).toBeNull();
+  expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
+  expect(failure()).toHaveAccessibleName("Exit 134 · Show Log");
   act(() => useRun.setState({ sessions: [{ ...ended, stopped: true }] }));
   // Nothing to act on: the name has the room again.
   expect(slot()).toBeNull();
@@ -218,7 +226,7 @@ it("offers Run and Debug for an idle selection; another process stops from the c
   );
   expect(screen.getAllByRole("button", { name: `Run '${app.name}'` })[0]).toBeEnabled();
   expect(screen.getAllByRole("button", { name: `Debug '${app.name}'` })[0]).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: `Stop '${npm.name}'` }));
   expect(useRun.getState().sessions[0]?.stopped).toBe(true);
 });
@@ -849,7 +857,7 @@ describe("in a project with a factory", () => {
     act(() => openTab("project"));
     expect(button("Orders API in orders")).toBeInTheDocument();
     expect(button("Run Orders API in orders")).toBeEnabled();
-    expect(button("Stop")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
     expect(slot()).toBeNull();
   });
 

@@ -9,6 +9,7 @@
 mod body;
 mod budget;
 mod charset;
+pub mod cli;
 pub mod client;
 pub mod cookies;
 mod crypto;

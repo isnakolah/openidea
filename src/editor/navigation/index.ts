@@ -48,6 +48,8 @@ import {
   type CaretMember,
   type SuperDeps,
 } from "./structureNav";
+import { inheritedDocsWith, inheritsDocs } from "./inheritedDocs";
+import { inheritDocs } from "@/editor/core/cm/renderedDocs";
 import { documentedMember, phpInheritDocNavigation } from "./phpInheritDoc";
 import { tx } from "@/platform/i18n";
 
@@ -429,6 +431,11 @@ export function registerNavigationActions(): () => void {
 
 /** Go to Declaration on PHPDoc's `{@inheritDoc}`. */
 export const phpInheritDoc = (ctx: EditorDocContext) => phpInheritDocNavigation(ctx, inheritedDoc);
+
+const inheritedDocs = inheritedDocsWith(superDeps, outlineOf);
+/** The rendered view of a comment that inherits another shows that one. */
+export const inheritedDocComments = (ctx: EditorDocContext) =>
+  inheritsDocs(ctx.path) ? inheritDocs.of(inheritedDocs) : [];
 
 export { implementationGutter } from "./implementationGutter";
 export { springAopGutter } from "./springAopGutter";

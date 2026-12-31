@@ -69,6 +69,7 @@ import {
 import { chooserJustClosed } from "./chooserClosed";
 import {
   discover,
+  failedIds,
   resetUnitTests,
   runUnitTests,
   stopDiscovery,
@@ -188,6 +189,7 @@ import { syncClangdDatabase } from "./clangdDatabase";
 import { launchSettingsGutter } from "./launchSettingsGutter";
 import { terraformGutter } from "./terraformGutter";
 import { runGutter } from "./runGutter";
+import { testedGutter } from "./testedGutter";
 import { previewBlockCommands } from "@/platform/markdownCommands";
 import { commandMenuItems, markdownCommandGutter, type CommandEntry } from "./markdownCommands";
 import { gradleDelegation } from "./gradleRun";
@@ -854,7 +856,7 @@ export function activate(): () => void {
       : () => {},
     registerToolWindow({
       id: UNIT_TESTS,
-      title: "Unit Tests",
+      title: "Tests",
       icon: "toolwindow-unit-tests",
       anchor: "bottom",
       // Listed under the stripe's "…" until first opened: most projects are not .NET ones.
@@ -875,16 +877,28 @@ export function activate(): () => void {
       {
         id: "unitTests.run",
         title: "Run Unit Tests",
-        description: "Runs the tests selected in the Unit Tests window, or all of them.",
+        description: "Runs the tests and API flows selected in the Tests window, or all of them.",
         category: "Run",
         icon: "run",
         when: "projectOpen",
         run: () => runUnitTests(unitTestsSelection.ids, "run"),
       },
       {
+        id: "unitTests.rerunFailed",
+        title: "Rerun Failed Tests",
+        description: "Runs the tests and API flows of the Tests window that failed last.",
+        category: "Run",
+        icon: "rerun",
+        when: "projectOpen",
+        run: async () => {
+          const ids = failedIds();
+          if (ids.length) await runUnitTests(ids, "run");
+        },
+      },
+      {
         id: "unitTests.debug",
         title: "Debug Unit Tests",
-        description: "Debugs the tests selected in the Unit Tests window, or all of them.",
+        description: "Debugs the tests selected in the Tests window, or all of them.",
         category: "Run",
         icon: "debug",
         when: "projectOpen",
@@ -893,7 +907,7 @@ export function activate(): () => void {
       {
         id: "unitTests.runWithCoverage",
         title: "Run Unit Tests with Coverage",
-        description: "Runs the tests selected in the Unit Tests window, or all of them, with coverage.",
+        description: "Runs the tests selected in the Tests window, or all of them, with coverage.",
         category: "Run",
         icon: "run-coverage",
         when: "projectOpen",
@@ -1047,6 +1061,7 @@ export function activate(): () => void {
       for (const root of before) if (!after.includes(root)) void cleanupRemovedProject(root);
     }),
     registerEditorContribution({ id: "run.targets", order: 55, extensions: runGutter }),
+    registerEditorContribution({ id: "run.testedBy", order: 56, extensions: testedGutter }),
     registerEditorContribution({ id: "run.makeTargets", order: 58, extensions: makeGutter }),
     registerEditorContribution({ id: "run.npmScripts", order: 58, extensions: npmGutter }),
     registerEditorContribution({ id: "run.markdownCommands", order: 58, extensions: markdownCommandGutter }),

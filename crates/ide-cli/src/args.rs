@@ -8,6 +8,7 @@ Usage: openidea [options] [[--line <n>] [--column <n>] path[:line[:column]] ...]
        openidea diff <left> <right> [<base>]
        openidea ssh://<host>/<folder>
        openidea design <command>
+       openidea flows [<flow.http> | <folder>]...
 
 Opens folders as projects and files in the editor of the running OpenIDEA,
 starting it if needed. Without paths, brings OpenIDEA to the front.
@@ -16,6 +17,7 @@ With a third file, diff compares left and right against it as their common base.
 With ssh://, opens a folder on a host of Settings > Tools > SSH Configurations.
 design works on the design book of the project around this folder; see
 openidea design --help. A folder of that name opens with openidea ./design.
+flows runs API flows and fails when one of them does; see openidea flows --help.
 
 Options:
   --new-window   Open the files in a window of their own, not in an open project's

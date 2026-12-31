@@ -94,6 +94,20 @@ POST {{host}}/api/v1/todos/{{todoId}}/complete
 
 **保存为测试…** 会按项目中已有测试的风格，把流程写成 C# xUnit 测试。保存前会先编译并运行；在你手动修改之前，它会随流程更新。其他语言的测试由 agent 按你的示例编写。
 
+## 将流程作为测试运行
+
+**测试**窗口会在 **API 流程**下列出你的流程，与项目的测试放在一起。请求的检查失败时，会像测试一样显示为失败，并提供指向流程和端点代码的链接。
+
+API 运行后，可以在脚本或 CI 中运行流程：
+
+```sh
+openidea flows                                  # 当前文件夹下的所有 http/flows 文件夹
+openidea flows http/flows/orders.http --env ci
+openidea flows --address http://localhost:5080 --junit flows.xml
+```
+
+有流程失败时，命令以 1 退出；没有可运行的流程时，以 2 退出。未安装应用的机器可使用 `openidea-server flows`。
+
 ## 保持最新
 
 没有流程覆盖的端点会在编辑器边栏和端点窗口中标出。端点更改后，相关流程会标为过期，你可以查看更改的内容并更新流程。默认情况下：

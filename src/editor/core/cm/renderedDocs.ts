@@ -90,6 +90,31 @@ export const renderDocComments = Facet.define<boolean, boolean>({
  */
 export const followDocReference = Facet.define<(view: EditorView, pos: number, link: Element, open: boolean) => void>();
 
+/** The comment a comment inherits, from the member it overrides. */
+export interface InheritedDoc {
+  /** The member it is written on: `IOrderService.Total`. */
+  name: string;
+  /** Null when nothing is written there. */
+  comment: { text: string; style: DocStyle } | null;
+  /** The link to a name spelled in that comment. */
+  refHref: (line: number, col: number) => string;
+  /** Opens the member, or what a link of its comment names. */
+  open: (href: string | null) => void;
+}
+
+/** Tells `show` what the comment ending at `to` inherits, now or once a server can answer; returns how to stop. */
+export type InheritDocs = (
+  view: EditorView,
+  comment: { from: number; to: number; text: string },
+  show: (doc: InheritedDoc) => void,
+) => () => void;
+export const inheritDocs = Facet.define<InheritDocs>();
+
+const INHERIT_TAG = /<inheritdoc\b[^>]*?(?:\/>|>\s*<\/inheritdoc>)|\{@inheritdoc\b[^}]*\}|@inheritdoc\b/gi;
+const inherits = (text: string) => text.search(INHERIT_TAG) >= 0;
+/** The comment's own words; everything keeps its place, as links count from the start. */
+const ownText = (text: string) => text.replace(INHERIT_TAG, (tag) => tag.replace(/[^\n]/g, " "));
+
 /** Flips the comment starting at this position away from the file's default. */
 export const toggleRenderedView = StateEffect.define<number>();
 
@@ -329,6 +354,89 @@ let markdownIsLoaded = false;
 /** Height of one rendered line, for the estimate of a widget not drawn yet. */
 const ESTIMATED_LINE_HEIGHT = 20;
 
+/** Links of the inherited part: the member itself. */
+const INHERITED_MEMBER = "#inherited-member";
+const inheritStops = new WeakMap<HTMLElement, () => void>();
+/** What comments inherited when last drawn: a widget drawn again shows it at once, and asks anew. */
+const inheritedSeen = new Map<string, InheritedDoc>();
+const INHERITED_SEEN = 500;
+
+function followingLine(state: EditorState, pos: number): string {
+  const { number } = state.doc.lineAt(pos);
+  return number < state.doc.lines ? state.doc.line(number + 1).text : "";
+}
+
+function inheritedContent({ name, comment, refHref }: InheritedDoc): DocumentFragment {
+  const out = document.createDocumentFragment();
+  const markdown = (md: string) => markupToHtml({ kind: "markdown", value: md });
+  let doc: RenderedDoc | null = null;
+  if (comment) {
+    const xml =
+      xmlDocContent(comment.text, comment.style) === null ? null : renderXmlDoc(comment.text, markdown, refHref);
+    doc = xml !== null && typeof xml !== "string" ? xml : renderDoc(xml ?? comment.text, comment.style, markdown);
+  }
+  if (doc) out.append(...docContent(doc).childNodes);
+  const from = document.createElement("div");
+  from.className = "cm-openidea-renderedDocFrom";
+  const link = document.createElement("a");
+  link.href = INHERITED_MEMBER;
+  link.textContent = name;
+  from.append(doc ? tx("From") : tx("Nothing is written in"), " ", link);
+  out.append(from);
+  return out;
+}
+
+/** A comment's parts as elements. */
+function docContent(doc: RenderedDoc): HTMLElement {
+  const titles = doc.sections.map(sectionTitle);
+  const content = document.createElement("div");
+  if (doc.summary) {
+    const summary = document.createElement("div");
+    summary.className = "cm-openidea-renderedDocSummary";
+    summary.innerHTML = doc.summary;
+    content.appendChild(summary);
+  }
+  if (doc.description) {
+    const body = document.createElement("div");
+    body.className = "cm-openidea-renderedDocBody";
+    body.innerHTML = doc.description;
+    content.appendChild(body);
+  }
+  if (doc.sections.length) {
+    const list = document.createElement("dl");
+    list.className = "cm-openidea-renderedDocSections";
+    doc.sections.forEach((section, s) => {
+      section.rows.forEach((row, i) => {
+        const title = document.createElement("dt");
+        // The section's title heads its first row only, as IDEA lists `Params:`.
+        if (i === 0) title.textContent = `${titles[s]}:`;
+        list.appendChild(title);
+        const value = document.createElement("dd");
+        if (row.name !== null) {
+          const name = document.createElement("code");
+          name.textContent = row.name;
+          value.appendChild(name);
+        }
+        if (row.type !== null) {
+          if (row.name !== null) value.appendChild(document.createTextNode(" "));
+          const type = document.createElement("code");
+          type.className = "cm-openidea-docType";
+          type.textContent = row.type;
+          value.appendChild(type);
+        }
+        if ((row.name !== null || row.type !== null) && row.html) value.appendChild(document.createTextNode(" – "));
+        const text = document.createElement("span");
+        text.className = "cm-openidea-renderedDocText";
+        text.innerHTML = row.html;
+        value.appendChild(text);
+        list.appendChild(value);
+      });
+    });
+    content.appendChild(list);
+  }
+  return content;
+}
+
 /**
  * A rendered comment. It keeps the comment's source and renders it only when the editor
  * draws it, which is when it scrolls into view: opening a file with a thousand comments
@@ -365,8 +473,8 @@ class DocWidget extends WidgetType {
   }
 
   override toDOM(view: EditorView): HTMLElement {
-    const doc = renderCached(this.style, this.text) ?? { description: "", sections: [] };
-    const titles = doc.sections.map(sectionTitle);
+    const inherit = inherits(this.text) ? view.state.facet(inheritDocs)[0] : undefined;
+    const doc = renderCached(this.style, inherit ? ownText(this.text) : this.text) ?? { description: "", sections: [] };
     const dom = document.createElement("div");
     dom.className = "cm-openidea-renderedDoc";
     // In columns of the code's font (`spaceWidth`): the DOM stays right through a font
@@ -377,52 +485,9 @@ class DocWidget extends WidgetType {
     // which its indent is part of, as in IDEA. The widest one until the editor is measured.
     dom.style.maxWidth = `calc(var(--openidea-doc-width, ${DOC_MAX_WIDTH}px) - ${left})`;
     dom.setAttribute("role", "note");
-    const content = document.createElement("div");
-    if (doc.summary) {
-      const summary = document.createElement("div");
-      summary.className = "cm-openidea-renderedDocSummary";
-      summary.innerHTML = doc.summary;
-      content.appendChild(summary);
-    }
-    if (doc.description) {
-      const body = document.createElement("div");
-      body.className = "cm-openidea-renderedDocBody";
-      body.innerHTML = doc.description;
-      content.appendChild(body);
-    }
-    if (doc.sections.length) {
-      const list = document.createElement("dl");
-      list.className = "cm-openidea-renderedDocSections";
-      doc.sections.forEach((section, s) => {
-        section.rows.forEach((row, i) => {
-          const title = document.createElement("dt");
-          // The section's title heads its first row only, as IDEA lists `Params:`.
-          if (i === 0) title.textContent = `${titles[s]}:`;
-          list.appendChild(title);
-          const value = document.createElement("dd");
-          if (row.name !== null) {
-            const name = document.createElement("code");
-            name.textContent = row.name;
-            value.appendChild(name);
-          }
-          if (row.type !== null) {
-            if (row.name !== null) value.appendChild(document.createTextNode(" "));
-            const type = document.createElement("code");
-            type.className = "cm-openidea-docType";
-            type.textContent = row.type;
-            value.appendChild(type);
-          }
-          if ((row.name !== null || row.type !== null) && row.html) value.appendChild(document.createTextNode(" – "));
-          const text = document.createElement("span");
-          text.className = "cm-openidea-renderedDocText";
-          text.innerHTML = row.html;
-          value.appendChild(text);
-          list.appendChild(value);
-        });
-      });
-      content.appendChild(list);
-    }
+    const content = docContent(doc);
     const html = content.innerHTML;
+    let inherited: { dom: HTMLElement; doc: InheritedDoc | null } | null = null;
     const query: RenderedDocQuery | null =
       markdownIsLoaded && this.path && this.language
         ? {
@@ -445,7 +510,25 @@ class DocWidget extends WidgetType {
         const language = /\blanguage-(\S+)/.exec(code.className)![1]!;
         void highlightInto(code, (code.textContent ?? "").trimEnd(), language);
       }
+      if (inherited) dom.append(inherited.dom);
     };
+    if (inherit) {
+      const key = `${this.path}\u0000${this.text}\u0000${followingLine(view.state, this.to)}`;
+      inherited = { dom: document.createElement("div"), doc: null };
+      const target = inherited;
+      const show = (next: InheritedDoc) => {
+        target.doc = next;
+        target.dom.replaceChildren(inheritedContent(next));
+        inheritedSeen.delete(key);
+        inheritedSeen.set(key, next);
+        if (inheritedSeen.size > INHERITED_SEEN) inheritedSeen.delete(inheritedSeen.keys().next().value!);
+        view.requestMeasure();
+      };
+      const seen = inheritedSeen.get(key);
+      if (seen) show(seen);
+      else target.dom.textContent = tx("Inherited documentation");
+      inheritStops.set(dom, inherit(view, this, show));
+    }
     fill(cached ?? html);
     if (query) {
       const menu: RenderedDocMenuContext = {
@@ -472,6 +555,10 @@ class DocWidget extends WidgetType {
       );
     }
     const onAnchor = linkClickHandler((href, e) => {
+      if (inherited?.doc && inherited.dom.contains(e.target as Node)) {
+        inherited.doc.open(href === INHERITED_MEMBER ? null : href);
+        return true;
+      }
       const offset = docRefOffset(href);
       if (offset === null) return false;
       const line = view.state.doc.lineAt(view.posAtDOM(dom));
@@ -501,6 +588,8 @@ class DocWidget extends WidgetType {
   }
 
   override destroy(dom: HTMLElement): void {
+    inheritStops.get(dom)?.();
+    inheritStops.delete(dom);
     renderedDocStops.get(dom)?.();
     renderedDocStops.delete(dom);
     renderedDocElements.delete(dom);
@@ -650,6 +739,10 @@ export function renderCacheSize(): number {
   return renderCache.size;
 }
 
+/** Whether a comment has something to show: words of its own, or those it inherits. */
+const shows = (state: EditorState, c: DocComment) =>
+  hasContentCached(c.style, c.text) || (inherits(c.text) && state.facet(inheritDocs).length > 0);
+
 function build(state: EditorState): DocsView {
   if (!active(state)) return INACTIVE;
   const decorations = [];
@@ -659,7 +752,7 @@ function build(state: EditorState): DocsView {
     const last = state.doc.lineAt(comment.to);
     // A comment with nothing to render keeps its source, and its icon says so. Telling
     // which those are does not render anything: the widget renders when it is drawn.
-    const rendered = isRendered(state, comment.from) && hasContentCached(comment.style, comment.text);
+    const rendered = isRendered(state, comment.from) && shows(state, comment);
     comments.push({ ...comment, line: first.from, end: last.to, rendered });
     if (!rendered) continue;
     const indent = countColumn(first.text.slice(0, first.text.length - first.text.trimStart().length), state.tabSize);
@@ -697,7 +790,7 @@ const hovered = StateField.define<number | null>({
  */
 function placeComments(state: EditorState): PlacedComment[] {
   return docComments(state)
-    .filter((c) => hasContentCached(c.style, c.text))
+    .filter((c) => shows(state, c))
     .map((c) => ({
       ...c,
       line: state.doc.lineAt(c.from).from,
@@ -1071,6 +1164,7 @@ const docsTheme = EditorView.theme({
   ".cm-openidea-renderedDoc code.cm-openidea-docType": { color: "var(--syn-doc-comment)" },
   ".cm-openidea-renderedDocSections dt": { color: "var(--syn-doc-comment)" },
   ".cm-openidea-renderedDocSections dd": { margin: "0" },
+  ".cm-openidea-renderedDocFrom": { marginTop: "4px", fontSize: "var(--fs-small)", color: "var(--fg-muted)" },
   ".cm-openidea-renderedDocText p": { display: "inline", margin: "0" },
   ".cm-openidea-docToggle": {
     // At the comment's first line, at the right of the icon area (IDEA aligns it right).

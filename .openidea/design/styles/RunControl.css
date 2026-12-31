@@ -2,8 +2,9 @@
 .RunControl__control {
   --run-slot-width: 52px;
   --run-chevron-room: calc(12px + var(--space-2));
-  --run-name-width: calc( var(--run-control-width) - 2 * var(--space-2) - 12px - var(--space-2) - var(--run-chevron-room) - 1px - 4 * var(--bar-group-button) );
+  --run-name-width: calc( var(--run-control-width) - 2 * var(--space-2) - 16px - var(--space-2) - var(--run-chevron-room) - 1px - 2 * var(--bar-group-button) - var(--run-slot-room, 0px) - var(--run-stop-room, 0px) );
   --toolbar-name-width: var(--run-name-width);
+  position: relative;
   inline-size: var(--run-control-width);
 }
 :root[data-compact] .RunControl__control {
@@ -17,7 +18,10 @@
   inline-size: auto;
 }
 .RunControl__control[data-slot] {
-  --toolbar-name-width: calc(var(--run-name-width) - var(--run-slot-width) + var(--bar-group-button));
+  --run-slot-room: var(--run-slot-width);
+}
+.RunControl__control[data-stop] {
+  --run-stop-room: var(--bar-group-button);
 }
 .RunControl__chooser {
   flex: 1 1 auto;
@@ -59,6 +63,49 @@
 .RunControl__dot[data-phase="failed"] {
   --run-dot: var(--danger);
   box-shadow: none;
+}
+.RunControl__kind {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.RunControl__corner, .RunControl__failedMark {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -3px;
+}
+.RunControl__corner {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--run-dot, var(--success));
+}
+.RunControl__corner[data-phase="paused"] {
+  background: var(--warning);
+}
+.RunControl__failedMark {
+  display: flex;
+  inset-inline-end: -7px;
+  bottom: -6px;
+  --icon-color: var(--danger);
+}
+.RunControl__log {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(16px + 2 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+}
+.RunControl__log:focus-visible, .RunControl__log[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .RunControl__pulse {
   animation: RunControl__run-mark-pulse 1.6s ease-in-out infinite;
@@ -150,6 +197,10 @@
   flex: none;
   inline-size: var(--run-slot-width);
 }
+.RunControl__noStop {
+  flex: none;
+  inline-size: var(--bar-group-button);
+}
 @media (max-width: 860px) {
   .RunControl__noSlot {
     display: none;
@@ -197,7 +248,7 @@
     display: none;
   }
   .RunControl__control[data-slot] {
-    --toolbar-name-width: var(--run-name-width);
+    --run-slot-room: 0px;
   }
 }
 @media (min-width: 861px) {

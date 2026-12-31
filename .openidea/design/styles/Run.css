@@ -1370,6 +1370,9 @@ html[data-os="linux"] .Run__formSettings {
   border-radius: var(--radius-small);
   cursor: pointer;
 }
+.Run__testedMarker {
+  color: var(--fg-muted);
+}
 .Run__dialogBody {
   display: flex;
   flex-direction: column;

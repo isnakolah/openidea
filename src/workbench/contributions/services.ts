@@ -1017,6 +1017,40 @@ export async function searchEndpoints(
  */
 export const useServicesRunningCount = create<{ count: number | null }>(() => ({ count: null }));
 
+/** One request of an API flow, with what it did last. */
+export interface FlowTestStep {
+  title: string;
+  /** 0-based line of its request in the flow's file. */
+  line: number;
+  endpoint: { name: string; path: string; line: number } | null;
+  status: "running" | "passed" | "failed" | null;
+  durationMs?: number;
+  /** What was asked for and what came instead. */
+  output: string[];
+}
+
+/** An API flow, which runs and fails as any test does. */
+export interface FlowTest {
+  path: string;
+  title: string;
+  steps: FlowTestStep[];
+}
+
+/** The project's API flows for the Tests window (another feature has them). */
+export interface FlowTests {
+  load: () => void;
+  list: () => FlowTest[];
+  onChange: (changed: () => void) => () => void;
+  /** Runs these flows one after the other: they share the API's data. */
+  run: (paths: readonly string[]) => Promise<void>;
+  /** Opens a flow at a step (0-based). */
+  open: (path: string, step?: number) => void;
+}
+
+let flowTestsImpl: FlowTests | undefined;
+export const provideFlowTests = (s: FlowTests | undefined) => void (flowTestsImpl = s);
+export const maybeFlowTests = (): FlowTests | undefined => flowTestsImpl;
+
 /** A request the built-in browser's pages sent, oldest first. */
 export interface BrowserRequest {
   /** The browser tab and the request's number in it. */

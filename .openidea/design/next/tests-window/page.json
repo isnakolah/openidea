@@ -1,0 +1,46 @@
+{
+  "title": "Tests window",
+  "place": 30,
+  "frames": [
+    {
+      "id": "tests",
+      "title": "Tests",
+      "caption": "Tests and API flows in one list, with one result. Every failure links to the test, the code it tests and the failed line.",
+      "x": 0,
+      "y": 0,
+      "width": 1074,
+      "height": 400,
+      "becomes": "tool-windows/unit-tests",
+      "states": [
+        { "id": "a-test-failed", "title": "A test failed" },
+        { "id": "a-flow-failed", "title": "A flow failed" },
+        { "id": "running", "title": "Running" },
+        { "id": "no-tests", "title": "No tests" }
+      ]
+    },
+    {
+      "id": "narrow",
+      "title": "Narrow",
+      "caption": "The details go under the list.",
+      "x": 0,
+      "y": 520,
+      "width": 360,
+      "height": 640,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "from-the-code",
+      "title": "From the code",
+      "caption": "The mark at a method lists the tests that reach it, flows too. Costs one more icon in the gutter.",
+      "x": 0,
+      "y": 1280,
+      "width": 760,
+      "height": 290,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

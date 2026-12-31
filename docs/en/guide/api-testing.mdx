@@ -94,6 +94,20 @@ A check names a part of the answer, how to compare it, and a value:
 
 **Save as Test…** writes the flow as a C# xUnit test in the style of one your project has. It is compiled and run before it is kept, and follows the flow until you edit it by hand. In other languages an agent writes it, in the style of your example.
 
+## Flows as tests
+
+The **Tests** window lists your flows under **API Flows**, beside the project's tests. A request whose check fails fails there as a test does, with links to the flow and to the endpoint's code.
+
+To run flows from a script or in CI, with the API running:
+
+```sh
+openidea flows                                  # every http/flows folder below this one
+openidea flows http/flows/orders.http --env ci
+openidea flows --address http://localhost:5080 --junit flows.xml
+```
+
+The command exits with 1 when a flow fails and with 2 when none could be run. `openidea-server flows` does the same where the app is not installed.
+
 ## Kept up to date
 
 An endpoint no flow covers is marked in the gutter and the Endpoints window. A flow whose endpoint changed is marked out of date, with **What Changed?** and **Update the Flow**. By default:

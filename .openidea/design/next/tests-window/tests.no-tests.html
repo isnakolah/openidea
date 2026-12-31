@@ -1,0 +1,50 @@
+<section class="ToolWindows__window" style="width:1074px;height:400px;box-sizing:border-box;background:var(--bg-island)" aria-label="Tests">
+  <header class="ToolWindows__header">
+    <span class="ToolWindows__title ToolWindows__titlePlain">Tests</span>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-label="Options" type="button">
+        <svg class="icons__icon" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Hide" type="button">
+        <svg class="icons__icon" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body">
+    <div class="Run__testPane">
+      <div class="Run__testToolbar" role="toolbar">
+        <button class="Button__iconButton Button__is-small" aria-label="Run All" type="button">
+          <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Rerun Failed Tests" type="button">
+          <svg class="icons__icon" data-icon="rerun" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Debug" type="button">
+          <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Run with Coverage" type="button">
+          <svg class="icons__icon" data-icon="run-coverage" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="UnitTests__separator"></span>
+        <button class="Button__iconButton Button__is-small" aria-label="Refresh" type="button">
+          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Expand All" type="button">
+          <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Collapse All" type="button">
+          <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="tests__bar"></span>
+      </div>
+      <div class="tests__split">
+        <div class="tests__tree">
+          <div class="tests__empty">No tests or API flows in this project</div>
+        </div>
+        <div class="tests__side">
+          <div class="tests__empty">Select a test to see its output</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

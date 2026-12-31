@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from "react";
 import clsx from "clsx";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
@@ -14,14 +14,29 @@ import {
   type MenuItem,
   type TreeHandle,
 } from "@/ui";
+import { maybeFlowTests } from "@/workbench/contributions";
 import { openTarget } from "./navigate";
-import { nodeOutput, nodeStatus, type TestNode } from "./testing";
+import { nodeStatus, type TestNode } from "./testing";
+import { formatDuration } from "./testing/types";
+import { nodeDuration } from "./testing/results";
 import { StatusIcon } from "./TestTreeView";
-import { discover, locate, runUnitTests, unitTestsSelection, useUnitTests, type UnitTestMode } from "./unitTests";
+import { TestDetails } from "./TestDetails";
+import {
+  discover,
+  flowOf,
+  flowResults,
+  locate,
+  runUnitTests,
+  unitTestsSelection,
+  useUnitTests,
+  type UnitTestMode,
+} from "./unitTests";
 import runStyles from "./Run.module.css";
 import styles from "./UnitTests.module.css";
 
 export async function jumpToTest(node: TestNode) {
+  const flow = flowOf(node.id);
+  if (flow) return maybeFlowTests()?.open(flow.path, flow.step ?? undefined);
   const root = useProject.getState().project?.root ?? "";
   const found = await locate(node);
   if (found) await openTarget({ path: found.path, line: found.line, resolve: "path" }, root, true);
@@ -41,6 +56,14 @@ export function UnitTestsView() {
   useEffect(() => {
     if (root && !useUnitTests.getState().loaded) void discover();
   }, [root]);
+  const [flowsChanged, onFlows] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const service = maybeFlowTests();
+    service?.load();
+    return service?.onChange(onFlows);
+  }, [root]);
+  const flows = useMemo(() => maybeFlowTests()?.list() ?? [], [flowsChanged, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flowTree = useMemo(() => flowResults(flows), [flows]);
   useLayoutEffect(() => {
     const pane = body.current;
     if (!pane) return;
@@ -52,7 +75,7 @@ export function UnitTestsView() {
     return () => observer.disconnect();
   }, []);
 
-  const roots = useMemo(() => [...results.roots], [results, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roots = useMemo(() => [...results.roots, ...flowTree.roots], [results, version, flowTree]); // eslint-disable-line react-hooks/exhaustive-deps
   // Projects, namespaces and classes start expanded, and failed tests' parents.
   const effectiveExpanded = useMemo(() => {
     if (expanded) return expanded;
@@ -69,9 +92,13 @@ export function UnitTestsView() {
   }, [expanded, roots]);
 
   const byName = new Map(projects.map((p) => [p.name, p]));
-  const leadNode = lead ? results.get(lead) : undefined;
+  const leadNode = lead ? (results.get(lead) ?? flowTree.get(lead)) : undefined;
   const leadProject = leadNode?.path.length === 1 ? byName.get(leadNode.path[0]!) : undefined;
-  const output = leadProject?.error ? leadProject.error.split("\n") : leadNode ? nodeOutput(leadNode) : [];
+  const some = roots.length > 0;
+  const counts = useMemo(() => {
+    const [a, b] = [results.counts(), flowTree.counts()];
+    return { failed: a.failed + b.failed, passed: a.passed + b.passed, running: a.running + b.running };
+  }, [results, version, flowTree]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = (ids: string[], mode: UnitTestMode) => void runUnitTests(ids, mode);
   const contextMenu = (node: TestNode | null, sel: Set<string>, e: MouseEvent) => {
@@ -80,8 +107,7 @@ export function UnitTestsView() {
     const ids = sel.has(node.id) ? [...sel] : [node.id];
     const count = ids.length;
     const name = count === 1 ? node.name : tx`${count} tests`;
-    const items: MenuItem[] = [
-      { label: tx`Run '${name}'`, verbatim: true, icon: "run", run: () => run(ids, "run") },
+    const codeOnly: MenuItem[] = [
       { label: tx`Debug '${name}'`, verbatim: true, icon: "debug", run: () => run(ids, "debug") },
       {
         label: tx`Run '${name}' with Coverage`,
@@ -89,12 +115,16 @@ export function UnitTestsView() {
         icon: "run-coverage",
         run: () => run(ids, "coverage"),
       },
+    ];
+    const items: MenuItem[] = [
+      { label: tx`Run '${name}'`, verbatim: true, icon: "run", run: () => run(ids, "run") },
+      ...(ids.some(flowOf) ? [] : codeOnly),
       { kind: "separator" },
       {
         label: "Jump to Source",
         icon: "edit-source",
         shortcut: "F4",
-        disabled: node.path.length < 3,
+        disabled: node.path.length < 3 && !flowOf(node.id),
         run: () => void jumpToTest(node),
       },
     ];
@@ -106,13 +136,14 @@ export function UnitTestsView() {
     : error
       ? error
       : loaded && !projects.length
-        ? tx("No .NET test projects")
+        ? tx("No tests or API flows in this project")
         : tx("No tests");
 
   return (
     <div className={runStyles.testPane}>
-      <Toolbar className={runStyles.testToolbar} aria-label="Unit Tests">
-        <IconButton icon="run" size="small" iconSize={16} action="unitTests.run" disabled={!projects.length} />
+      <Toolbar className={runStyles.testToolbar} aria-label="Tests">
+        <IconButton icon="run" size="small" iconSize={16} action="unitTests.run" disabled={!some} />
+        <IconButton icon="rerun" size="small" iconSize={16} action="unitTests.rerunFailed" disabled={!counts.failed} />
         <IconButton icon="debug" size="small" iconSize={16} action="unitTests.debug" disabled={!projects.length} />
         <IconButton
           icon="run-coverage"
@@ -154,6 +185,13 @@ export function UnitTestsView() {
             {tx("Discovering tests…")}
           </span>
         )}
+        {(counts.failed > 0 || counts.passed > 0 || counts.running > 0) && (
+          <span className={styles.counts} role="status">
+            {counts.running > 0 && <span>{tx`${counts.running} running`}</span>}
+            {counts.failed > 0 && <span className={styles.failed}>{tx`${counts.failed} failed`}</span>}
+            {counts.passed > 0 && <span>{tx`${counts.passed} passed`}</span>}
+          </span>
+        )}
       </Toolbar>
       <div ref={body} className={styles.body}>
         <SplitGroup
@@ -165,7 +203,7 @@ export function UnitTestsView() {
         >
           <SplitPanel id="tree" minSize={stacked ? "28%" : "160px"}>
             <Tree<TestNode>
-              aria-label="Unit Tests"
+              aria-label="Tests"
               className={runStyles.testTree}
               handleRef={tree}
               roots={roots}
@@ -202,6 +240,7 @@ export function UnitTestsView() {
                       {n.name}
                     </span>
                     {project?.error && <span className={styles.detail}>{tx("build failed")}</span>}
+                    <span className={runStyles.testDuration}>{formatDuration(nodeDuration(n))}</span>
                   </span>
                 );
               }}
@@ -210,14 +249,10 @@ export function UnitTestsView() {
           </SplitPanel>
           <SplitHandle />
           <SplitPanel id="output" minSize={stacked ? "28%" : "200px"}>
-            {output.length ? (
-              <pre className={styles.output} aria-label="Test output" tabIndex={0}>
-                {output.join("\n")}
-              </pre>
+            {leadNode ? (
+              <TestDetails node={leadNode} flows={flows} error={leadProject?.error ?? null} />
             ) : (
-              <div className={runStyles.testEmpty}>
-                {leadNode ? tx("No output") : tx("Select a test to see its output")}
-              </div>
+              <div className={runStyles.testEmpty}>{tx("Select a test to see its output")}</div>
             )}
           </SplitPanel>
         </SplitGroup>

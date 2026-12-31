@@ -40,11 +40,15 @@ const namedReferences = (comment: string) =>
   );
 
 /** XML documentation rendered with `markdown`; a string is the comment to render as any other instead. */
-export function renderXmlDoc(comment: string, markdown: (md: string) => string): RenderedDoc | string {
+export function renderXmlDoc(
+  comment: string,
+  markdown: (md: string) => string,
+  refHref?: (line: number, col: number) => string,
+): RenderedDoc | string {
   const lines = comment.split("\n");
   const starts: number[] = [];
   lines.reduce((at, line) => (starts.push(at), at + line.length + 1), 0);
-  const doc = xmlDocParts({ lines, refHref: (line, col) => `${REF}${starts[line]! + col}` });
+  const doc = xmlDocParts({ lines, refHref: refHref ?? ((line, col) => `${REF}${starts[line]! + col}`) });
   if (!doc) return namedReferences(comment);
   const { summary, details } = doc;
   return {

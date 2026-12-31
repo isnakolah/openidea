@@ -1,0 +1,51 @@
+{
+  "title": "Documentation comments",
+  "place": 40,
+  "frames": [
+    {
+      "id": "today",
+      "title": "Today",
+      "caption": "Everything is the comment’s green: the title, the text and the names in it.",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 300,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "reads-as-text",
+      "title": "Reads as text",
+      "caption": "The text has the editor’s own colour, the title is stronger, labels are quieter. Only the bar stays green. Costs: a comment no longer has the comment colour of the colour scheme.",
+      "x": 800,
+      "y": 0,
+      "width": 720,
+      "height": 300,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "stays-behind-the-code",
+      "title": "Stays behind the code",
+      "caption": "The same order, one step greyer, so the code stands out more. Costs contrast on long comments.",
+      "x": 1600,
+      "y": 0,
+      "width": 720,
+      "height": 300,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How does a documentation comment read in the editor?",
+    "options": [
+      { "letter": "A", "title": "Reads as text", "tradeoff": "Easiest to read. A comment no longer has the comment colour of the colour scheme." },
+      { "letter": "B", "title": "Stays behind the code", "tradeoff": "The code stands out more. Long comments have less contrast." }
+    ]
+  }
+}

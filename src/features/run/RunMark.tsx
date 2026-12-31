@@ -14,30 +14,59 @@ export function markOf(phase: RunPhase, owner: RunOwner): string {
   return phase === "starting" ? "idle" : phase;
 }
 
-/** The same in 16 px for a project with a factory: whose run it is shows as a face. */
-export function PlaceMark({ phase, owner }: { phase: RunPhase; owner: RunOwner }) {
+/**
+ * The title bar's mark: the configuration's icon with its state on the corner, a small x when it
+ * failed. With a factory, whose run it is shows as a face.
+ */
+export function KindMark({
+  phase,
+  icon,
+  owner,
+  color,
+  agent = false,
+}: {
+  phase: RunPhase;
+  icon: string;
+  owner?: RunOwner;
+  color?: string;
+  agent?: boolean;
+}) {
   const tx = useTx();
-  if (phase === "running" && owner.kind !== "you")
+  if (phase === "running" && owner && owner.kind !== "you")
     return (
-      <span className={clsx(styles.mark, styles.wide)}>
+      <span className={styles.kind}>
         <RunFace owner={owner} />
       </span>
     );
-  return (
-    <span className={clsx(styles.mark, styles.wide)}>
-      {phase === "waiting" ? (
+  if (phase === "waiting" && owner)
+    return (
+      <span className={styles.kind}>
         <Icon name="hourglass" size={14} className={styles.waits} label={tx("Waits")} />
-      ) : phase === "stopping" ? (
-        <Spinner size={12} label={tx("Stopping…")} />
-      ) : phase === "idle" || phase === "starting" ? (
-        <span className={styles.ring} aria-hidden="true" />
+      </span>
+    );
+  if (phase === "stopping" || (!owner && (phase === "starting" || phase === "waiting")))
+    return (
+      <span className={styles.kind}>
+        <Spinner size={12} label={phase === "stopping" ? tx("Stopping…") : tx("Starting…")} />
+      </span>
+    );
+  return (
+    <span className={styles.kind}>
+      <Icon name={icon} size={16} />
+      {phase === "failed" ? (
+        <span className={styles.failedMark} role="img" aria-label={tx("Failed")}>
+          <Icon name="close" size={14} />
+        </span>
       ) : (
-        <span
-          className={styles.dot}
-          data-phase={phase}
-          role="img"
-          aria-label={phase === "running" ? tx("Running") : phase === "paused" ? tx("Paused") : tx("Failed")}
-        />
+        (phase === "running" || phase === "paused") && (
+          <span
+            className={clsx(styles.corner, agent && styles.pulse)}
+            data-phase={phase}
+            style={color && phase === "running" ? ({ "--run-dot": color } as CSSProperties) : undefined}
+            role="img"
+            aria-label={phase === "running" ? tx("Running") : tx("Paused")}
+          />
+        )
       )}
     </span>
   );

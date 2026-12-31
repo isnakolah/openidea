@@ -448,7 +448,6 @@ html[data-os="windows"] {
   --toolbar-name-width: 160px;
   /* Run and Session keep one width in every state; a button in a group is square to its height. */
   --run-control-width: 300px;
-  --session-control-width: 300px;
   --bar-group-button: 28px;
   /* tool window stripe button, icons only */
   --stripe-icon-button: 30px;
@@ -1944,7 +1943,6 @@ html[data-os="windows"] {
   --titlebar-tool-button: 26px;
   --h-toolbar-widget: 26px;
   --run-control-width: 224px;
-  --session-control-width: 224px;
   --bar-group-button: 22px;
   --radius-toolbar-group: 6px;
   --h-header: 32px;
@@ -1986,7 +1984,6 @@ html[data-os="windows"] {
   --titlebar-tool-button: 40px;
   --h-toolbar-widget: 40px;
   --run-control-width: 360px;
-  --session-control-width: 360px;
   --bar-group-button: 38px;
   --radius-toolbar-group: 8px;
   --stripe-icon-button: 40px;

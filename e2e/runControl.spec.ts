@@ -83,10 +83,10 @@ for (const theme of ["light", "dark"] as const) {
   }, info) => {
     await setTheme(page, theme);
     const control = page.getByRole("group", { name: "Run", exact: true });
-    // The capsule and Run, Debug, Stop: the slot comes and goes inside it, taking room from the name.
+    // The capsule, Run and Debug: the slot and Stop come and go before them, taking room from the name.
     const layout = () =>
       control.evaluate((el) =>
-        [el, ...[...el.querySelectorAll(":scope > button")].slice(-3)].map((node) => {
+        [el, ...[...el.querySelectorAll(":scope > button")].slice(-2)].map((node) => {
           const { left, width } = node.getBoundingClientRect();
           return [Math.round(left), Math.round(width)];
         }),
@@ -117,7 +117,7 @@ for (const theme of ["light", "dark"] as const) {
     const control = page.getByRole("group", { name: "Run", exact: true });
     const width = async () => (await control.boundingBox())!.width;
     const idle = await width();
-    expect(Math.abs(idle - 288)).toBeLessThanOrEqual(8);
+    expect(Math.abs(idle - 300)).toBeLessThanOrEqual(8);
     // Something starts elsewhere (the gutter, a test, an agent): it comes to the top, the selection stays.
     await page.evaluate(async () => {
       const path = "/src/features/run/store.ts";

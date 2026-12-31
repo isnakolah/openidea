@@ -8,6 +8,7 @@
 //! * `--agent-exec <tool> [args…]`: runs an agent's build, test or run command in the IDE.
 //! * `factory <command>`: the software factory of a project (see `ide_host::factory::cli`).
 //! * `design <command>`: the design book of a project (see `ide_design::cli`).
+//! * `flows [paths]`: runs API flows and fails when one does (see `ide_http::cli`).
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
@@ -232,6 +233,9 @@ fn main() {
     }
     if args.first().is_some_and(|a| a == "design") {
         std::process::exit(ide_design::cli::run(args[1..].to_vec(), "openidea-server design"));
+    }
+    if args.first().is_some_and(|a| a == "flows") {
+        std::process::exit(ide_http::cli::run(&args[1..], "openidea-server flows"));
     }
     if args.iter().any(|a| a == "--version") {
         println!("openidea-server {} (protocol {})", env!("CARGO_PKG_VERSION"), rpc::PROTOCOL_VERSION);

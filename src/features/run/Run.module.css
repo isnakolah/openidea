@@ -1429,6 +1429,11 @@ html[data-os="linux"] .formSettings {
   cursor: pointer;
 }
 
+/* The mark at a member tests reach. */
+.testedMarker {
+  color: var(--fg-muted);
+}
+
 /* Run dialogs (rerun confirmation, $Prompt$). */
 .dialogBody {
   display: flex;

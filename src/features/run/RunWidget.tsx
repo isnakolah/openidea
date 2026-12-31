@@ -10,6 +10,7 @@ import {
   ToolbarGroupDivider,
   ToolbarGroupName,
   toolbarGroupChevron,
+  tooltipAttrs,
 } from "@/ui";
 import { executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
@@ -17,7 +18,7 @@ import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
 import { placeOfRoot, useDebugRunSessions, useWebRunConfigs, useWorkPlaces } from "@/workbench/contributions";
-import { kindLabel, moduleSuffixes } from "./configs";
+import { configIcon, kindLabel, moduleSuffixes } from "./configs";
 import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { cmakeConfigName, cmakeDebugUnavailable } from "./cmake";
@@ -49,7 +50,7 @@ import {
   usePendingLaunches,
   useRunProcesses,
 } from "./processes";
-import { markOf, PlaceMark, RunMark, type RunPhase } from "./RunMark";
+import { KindMark, markOf, type RunPhase } from "./RunMark";
 import { hostOf, portOf, useWebApps } from "./webApp";
 import { refOfPlace } from "./placed";
 import { awayRuns, useShownRun } from "./top";
@@ -78,19 +79,20 @@ function failedRun(sessions: readonly RunSession[], configId: string | null): Ru
   return last.status === "failed" || !!last.exitCode ? last : null;
 }
 
-/** Something to act on beside the name: a port to open, an exit code to see the log of, a pause. */
+/** Something to act on beside the name: a port to open, a pause. */
 interface Slot {
   text: string;
   port?: boolean;
-  tone: "link" | "warning" | "danger";
+  tone: "link" | "warning";
   tooltip: string;
   onClick: () => void;
 }
 
 /**
  * Title bar: one control, one width in every state. It shows the configuration on top: the selected
- * one, or whatever started running after it (`top.ts`). The mark before its name says what it is
- * doing; a short slot appears only when there is something to act on; Run, Debug and Stop never move.
+ * one, or whatever started running after it (`top.ts`). Its icon says what it is doing, with a small
+ * x once it failed; a short slot appears only when there is something to act on. Stop is there only
+ * with something to stop, before Run and Debug, which never move.
  * With a factory it is about one place, the open tab's, and the mark says whose run it is.
  */
 export function RunWidget() {
@@ -252,14 +254,6 @@ export function RunWidget() {
         tooltip: `${tx("Paused")} · ${tx("Show Execution Point")}`,
         onClick: () => void executeAction("debug.showExecutionPoint"),
       };
-    if (failed && failure) {
-      return {
-        text: failure,
-        tone: "danger",
-        tooltip: `${failure} · ${tx("Show Log")}`,
-        onClick: () => showRunConsole(failed.id),
-      };
-    }
     const served =
       factory && phase === "running" ? (session?.port ?? away?.port ?? session?.httpPort ?? debugPort) : null;
     if (served) {
@@ -300,7 +294,9 @@ export function RunWidget() {
   };
   const stoppable = active || (starting && building);
   const subject = selected?.name ?? target?.name ?? "";
+  const stops = stoppable || phase === "waiting" || phase === "stopping";
   const mark = markOf(phase, owner);
+  const icon = selected ? configIcon(selected) : currentFile ? "file" : "file-config";
   // Titles: the action's name, and with a factory where it acts.
   const runTitle = selected
     ? debugOnly
@@ -318,15 +314,13 @@ export function RunWidget() {
     : currentFile
       ? "Debug Current File"
       : "Debug";
-  const stopTitle = !(stoppable || phase === "waiting")
-    ? "Stop"
-    : !factory
-      ? tx`Stop '${subject}'`
-      : phase === "waiting"
-        ? tx`Do Not Start ${name}`
-        : active
-          ? stopText(name, where, owner, who)
-          : tx("Stop the build");
+  const stopTitle = !factory
+    ? tx`Stop '${subject}'`
+    : phase === "waiting"
+      ? tx`Do Not Start ${name}`
+      : active
+        ? stopText(name, where, owner, who)
+        : tx("Stop the build");
 
   const chooser = (
     <BarButton
@@ -344,7 +338,7 @@ export function RunWidget() {
       {factory ? (
         <>
           <span className={styles.markBox} {...mo("run-mark", "fade", { value: mark })}>
-            <PlaceMark phase={phase} owner={owner} />
+            <KindMark phase={phase} icon={icon} owner={owner} />
           </span>
           {elsewhere && (
             <span className={styles.elsewhere} data-run-elsewhere="">
@@ -357,8 +351,9 @@ export function RunWidget() {
         </>
       ) : (
         <>
-          <RunMark
+          <KindMark
             phase={phase}
+            icon={icon}
             color={agentSession && runAgent(agentSession.config)?.color}
             agent={!!agentSession && !debugging}
           />
@@ -376,6 +371,7 @@ export function RunWidget() {
       data-run-control=""
       data-run-phase={phase}
       data-slot={slot ? "" : undefined}
+      data-stop={stops ? "" : undefined}
       data-place={factory ? "" : undefined}
     >
       {factory ? (
@@ -384,6 +380,16 @@ export function RunWidget() {
         </MotionGroup>
       ) : (
         chooser
+      )}
+      {failed && failure && (
+        <button
+          type="button"
+          className={styles.log}
+          aria-label={`${failure} · ${tx("Show Log")}`}
+          data-run-failure=""
+          {...tooltipAttrs(`${failure} · ${tx("Show Log")}`)}
+          onClick={() => showRunConsole(failed.id)}
+        />
       )}
       {slot && (
         <BarButton
@@ -399,7 +405,30 @@ export function RunWidget() {
         </BarButton>
       )}
       {factory && !slot && <span className={styles.noSlot} data-run-no-slot="" />}
+      {factory && !stops && <span className={styles.noStop} />}
       <ToolbarGroupDivider />
+      {phase === "stopping" ? (
+        // Until the process exits, the button kills it on the next click (IDEA's Stop turns into Kill process).
+        <button
+          type="button"
+          className={clsx(styles.button, styles.kill)}
+          title={tx`Kill process`}
+          aria-label={tx`Kill process`}
+          onClick={stopAll}
+        >
+          <Icon name="stop" size={16} />
+        </button>
+      ) : stops ? (
+        <IconButton
+          icon="stop"
+          size="large"
+          className={clsx(styles.button, styles.stop)}
+          title={stopTitle}
+          // With others running the shortcut lists them all instead.
+          shortcut={processCount <= 1 ? shortcutLabel("run.stop") : undefined}
+          onClick={stopAll}
+        />
+      ) : null}
       {phase === "paused" ? (
         <IconButton
           icon="resume"
@@ -440,29 +469,6 @@ export function RunWidget() {
         disabled={locked || (!selected && !currentFile) || (!!selected && cmakeDebugUnavailable(selected))}
         onClick={() => void launch("run.debug")}
       />
-      {phase === "stopping" ? (
-        // Until the process exits, the button kills it on the next click (IDEA's Stop turns into Kill process).
-        <button
-          type="button"
-          className={clsx(styles.button, styles.kill)}
-          title={tx`Kill process`}
-          aria-label={tx`Kill process`}
-          onClick={stopAll}
-        >
-          <Icon name="stop" size={16} />
-        </button>
-      ) : (
-        <IconButton
-          icon="stop"
-          size="large"
-          className={clsx(styles.button, styles.stop)}
-          title={stopTitle}
-          // With others running the shortcut lists them all instead.
-          shortcut={processCount <= 1 ? shortcutLabel("run.stop") : undefined}
-          disabled={!stoppable && phase !== "waiting"}
-          onClick={stopAll}
-        />
-      )}
       {phase === "starting" && <span className={styles.progress} aria-hidden="true" />}
       {/* Something that started came to the top: a ring, once (remounted for each change). */}
       {topTurn > 0 && <span key={topTurn} className={styles.flash} aria-hidden="true" />}

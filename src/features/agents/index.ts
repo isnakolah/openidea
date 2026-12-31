@@ -34,13 +34,11 @@ import {
   registerRunningAgentTasksProvider,
   registerSessionHeaderItem,
   registerSourceReason,
-  registerTitleItem,
   registerToolWindow,
   toolWindowService,
   useWorkbenchSlots,
 } from "@/workbench/contributions";
 import { useAttentionCount } from "./sessions/attention";
-import { SessionWidget } from "./sessions/SessionWidget";
 import { useSessionsUi } from "./sessions/sessionsState";
 import { commandsAsks, suggestionAsks } from "./requests/cardAsks";
 import { workflowActions } from "./sessions/workflowActions";
@@ -590,14 +588,6 @@ export function activate(): () => void {
       label: "Generate Commit Message with Agent",
       icon: "toolwindow-agents",
       when: "projectOpen && vcsAvailable && commitAgentButton",
-    }),
-    registerTitleItem({
-      id: "agents.newTask",
-      title: "Sessions",
-      icon: "toolwindow-agents",
-      align: "right",
-      priority: 10,
-      component: SessionWidget,
     }),
     registerOverlay({
       id: "agents.sessions",

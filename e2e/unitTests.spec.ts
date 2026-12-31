@@ -56,7 +56,7 @@ async function openUnitTests(page: Page) {
     });
     toolWindowService().show("unitTests", true);
   });
-  return page.getByRole("tree", { name: "Unit Tests" });
+  return page.getByRole("tree", { name: "Tests" });
 }
 
 test("Unit Tests lists each project's tests before running them, from the keyboard too", async ({
@@ -89,7 +89,7 @@ test("Unit Tests lists each project's tests before running them, from the keyboa
   await page.keyboard.press("Escape");
 
   // The toolbar's actions have their own names.
-  const window = page.getByRole("region", { name: "Unit Tests", exact: true });
+  const window = page.getByRole("region", { name: "Tests", exact: true });
   for (const name of ["Run Unit Tests", "Debug Unit Tests", "Run Unit Tests with Coverage", "Refresh Unit Tests"])
     await expect(window.getByRole("button", { name, exact: true })).toBeVisible();
 });
@@ -101,6 +101,6 @@ test("Unit Tests stacks its output under the tree in a narrow window", async ({ 
   const empty = page.getByText("Select a test to see its output");
   await expect(empty).toBeVisible();
   expect((await empty.boundingBox())!.y).toBeGreaterThan((await tree.boundingBox())!.y + 40);
-  const window = page.getByRole("region", { name: "Unit Tests", exact: true });
+  const window = page.getByRole("region", { name: "Tests", exact: true });
   await expect.poll(() => window.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 });

@@ -1,0 +1,162 @@
+<section class="ToolWindows__window" style="width:1074px;height:400px;box-sizing:border-box;background:var(--bg-island)" aria-label="Tests">
+  <header class="ToolWindows__header">
+    <span class="ToolWindows__title ToolWindows__titlePlain">Tests</span>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-label="Options" type="button">
+        <svg class="icons__icon" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Hide" type="button">
+        <svg class="icons__icon" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body">
+    <div class="Run__testPane">
+      <div class="Run__testToolbar" role="toolbar">
+        <button class="Button__iconButton Button__is-small" aria-label="Run All" type="button">
+          <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Rerun Failed Tests" type="button">
+          <svg class="icons__icon" data-icon="rerun" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Debug" type="button">
+          <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Run with Coverage" type="button">
+          <svg class="icons__icon" data-icon="run-coverage" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="UnitTests__separator"></span>
+        <button class="Button__iconButton Button__is-small" aria-label="Refresh" type="button">
+          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Expand All" type="button">
+          <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Collapse All" type="button">
+          <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="tests__bar"><span class="tests__bad">2 failed</span>, 41 passed · 3.2 s</span>
+      </div>
+      <div class="tests__split">
+        <div class="tests__tree">
+          <div class="Tree__row" style="top:4px;height:24px;padding-left:0px" aria-level="1" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">Acme.Orders.Tests</span>
+              <span class="tests__time">2.1 s</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:28px;height:24px;padding-left:16px" aria-level="2" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">OrderServiceTests</span>
+              <span class="tests__time">1.2 s</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:52px;height:24px;padding-left:32px" aria-level="3" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__ok" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">Total_AddsLines</span>
+              <span class="tests__time">12 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row tests__sel" style="top:76px;height:24px;padding-left:32px" aria-level="3" aria-selected="true" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">Total_AppliesDiscount</span>
+              <span class="tests__time">31 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:100px;height:24px;padding-left:16px" aria-level="2" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__ok" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">CustomerTests</span>
+              <span class="tests__time">0.9 s</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:124px;height:24px;padding-left:0px" aria-level="1" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">API flows</span>
+              <span class="tests__time">1.1 s</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:148px;height:24px;padding-left:16px" aria-level="2" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">Place an order</span>
+              <span class="tests__time">197 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:172px;height:24px;padding-left:32px" aria-level="3" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__ok" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">1 Sign in</span>
+              <span class="tests__time">41 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:196px;height:24px;padding-left:32px" aria-level="3" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__ok" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">2 POST /orders</span>
+              <span class="tests__time">88 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:220px;height:24px;padding-left:32px" aria-level="3" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">3 GET /orders/{id}</span>
+              <span class="tests__time">22 ms</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:244px;height:24px;padding-left:32px" aria-level="3" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus" data-icon="step-pending" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">4 DELETE /orders/{id}</span>
+              <span class="tests__time">not reached</span>
+            </span>
+          </div>
+          <div class="Tree__row" style="top:268px;height:24px;padding-left:16px" aria-level="2" aria-selected="false" role="treeitem">
+            <span class="Tree__chevron"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+            <span class="Run__testRow">
+              <svg class="icons__icon Run__testStatus tests__ok" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg>
+              <span class="Run__testName">Refund an order</span>
+              <span class="tests__time">240 ms</span>
+            </span>
+          </div>
+        </div>
+        <div class="tests__side">
+          <div class="tests__detail">
+            <div class="tests__head">
+              <svg class="icons__icon tests__bad" data-icon="test-failed" aria-hidden="true" height="16" width="16"></svg>
+              <b>Total_AppliesDiscount</b>
+              <span class="tests__time">31 ms</span>
+            </div>
+            <dl class="tests__links">
+              <dt>Test</dt>
+              <dd><a class="tests__link">OrderServiceTests.cs:42</a></dd>
+              <dt>Covers</dt>
+              <dd><a class="tests__link">OrderService.Total</a> · <a class="tests__link">Discount.Apply</a></dd>
+            </dl>
+            <pre class="tests__out">Expected: 90
+Actual:   100
+
+   at OrderServiceTests.Total_AppliesDiscount() in <a class="tests__link">OrderServiceTests.cs:51</a>
+   at OrderService.Total(Order order) in <a class="tests__link">OrderService.cs:28</a></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

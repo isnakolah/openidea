@@ -1,0 +1,166 @@
+<div class="runctl__sheet">
+  <div class="runctl__row">
+    <b>Not run</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind"><svg class="icons__icon" data-icon="toolwindow-unit-tests" aria-hidden="true" height="16" width="16"></svg></span>
+        <span class="runctl__name">dotnet test Acme.Orders</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-label="Run" type="button">
+        <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">Stop is not there. The name has its room.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Running</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="toolwindow-unit-tests" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__running"></span>
+        </span>
+        <span class="runctl__name">dotnet test Acme.Orders</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__stop" aria-label="Stop" type="button">
+        <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Rerun" type="button">
+        <svg class="icons__icon" data-icon="rerun" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">Stop comes left of Rerun, so Rerun and Debug do not move.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Running, with a port</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="web" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__running"></span>
+        </span>
+        <span class="runctl__name">Orders API</span>
+      </button>
+      <button class="BarButton__button BarButton__title runctl__port" type="button">:5080</button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__stop" aria-label="Stop" type="button">
+        <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Rerun" type="button">
+        <svg class="icons__icon" data-icon="rerun" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">The port still opens the app.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Failed</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="toolwindow-unit-tests" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__failed"><svg class="icons__icon" data-icon="close" aria-hidden="true" height="14" width="14"></svg></span>
+        </span>
+        <span class="runctl__name">dotnet test Acme.Orders</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-label="Run" type="button">
+        <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">A small x on the icon, as on Build. Its tooltip: Failed, 2 of 43 tests · Show Log.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Failed with an exit code</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="web" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__failed"><svg class="icons__icon" data-icon="close" aria-hidden="true" height="14" width="14"></svg></span>
+        </span>
+        <span class="runctl__name">Orders API</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-label="Run" type="button">
+        <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">The same x. The tooltip says Exit 134.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Paused in the debugger</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="web" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__paused"></span>
+        </span>
+        <span class="runctl__name">Orders API</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__stop" aria-label="Stop" type="button">
+        <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Rerun" type="button">
+        <svg class="icons__icon" data-icon="rerun" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">Amber on the icon.</span>
+  </div>
+  <div class="runctl__row">
+    <b>Nothing chosen</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:300px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind"><svg class="icons__icon" data-icon="file-config" aria-hidden="true" height="16" width="16"></svg></span>
+        <span class="runctl__name">Select Configuration</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-label="Run" type="button">
+        <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why"></span>
+  </div>
+  <div class="runctl__row">
+    <b>Compact, failed</b>
+    <div class="ToolbarGroup__group runctl__group" style="width:224px" aria-label="Run" role="group">
+      <button class="BarButton__button BarButton__title runctl__chooser" type="button">
+        <span class="runctl__kind">
+          <svg class="icons__icon" data-icon="toolwindow-unit-tests" aria-hidden="true" height="16" width="16"></svg>
+          <span class="runctl__badge runctl__failed"><svg class="icons__icon" data-icon="close" aria-hidden="true" height="14" width="14"></svg></span>
+        </span>
+        <span class="runctl__name">dotnet test Acme.Orders</span>
+      </button>
+      <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+      <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-label="Run" type="button">
+        <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-large RunControl__button" aria-label="Debug" type="button">
+        <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <span class="runctl__why">224 px wide in every state.</span>
+  </div>
+</div>

@@ -9,6 +9,8 @@ import { executeAction } from "@/platform/actions";
 import { call, commands, nextRequestId, type RequestId, type RunConfig } from "@/platform/ipc";
 import { dirname, useProject } from "@/platform/project";
 import { tx } from "@/platform/i18n";
+import { maybeFlowTests, type FlowTest } from "@/workbench/contributions";
+import { readTestSources, resetTestSources, sourceOf, testDirs } from "./testLinks";
 import { TestResults, type TestNode, type TestStatus } from "./testing";
 import { declarationLine } from "./navigate";
 import { adoptTemporary, loadConfigs, runtime, useRun, type RunSession } from "./store";
@@ -60,6 +62,52 @@ const discovered = new Map<
 >();
 /** Statuses tests had before a run marked them running. */
 const before = new Map<string, TestStatus | null>();
+/** The first part of a flow node's path: no project is called so. */
+const FLOWS = "\u0001flows";
+export const flowId = (path: string, step?: number) =>
+  [FLOWS, path, ...(step === undefined ? [] : [String(step)])].join(SEP);
+
+/** The API flows as a tree of their own beside the projects': one node per flow, one per request. */
+export function flowResults(flows: readonly FlowTest[]): TestResults {
+  const results = new TestResults();
+  if (!flows.length) return results;
+  results.node([FLOWS]).name = tx("API Flows");
+  for (const flow of flows) {
+    const node = results.node([FLOWS, flow.path]);
+    node.name = flow.title;
+    node.location = { path: flow.path, resolve: "path" };
+    flow.steps.forEach((step, i) => {
+      const child = results.node([FLOWS, flow.path, String(i)]);
+      child.name = step.title;
+      child.own = step.status;
+      child.durationMs = step.durationMs;
+      child.output = step.output;
+      child.location = { path: flow.path, line: step.line + 1, resolve: "path" };
+    });
+  }
+  return results;
+}
+
+/** The flow, and the request of it, that a node stands for. */
+export function flowOf(id: string): { path: string; step: number | null } | null {
+  const [root, path, step] = id.split(SEP);
+  return root === FLOWS && path ? { path, step: step === undefined ? null : Number(step) } : null;
+}
+
+/** The node of the test `className.method`, whatever its project. */
+export function methodNode(className: string, method: string): TestNode | undefined {
+  const { results } = useUnitTests.getState();
+  for (const [id, m] of methods) {
+    const [cls, name] = m.name.split(/[.+]/).slice(-2);
+    if (cls === className && name === method) return results.get(id);
+  }
+  return undefined;
+}
+
+/** The test method a node is, or is a case of: `Ns.Class.Method`. */
+export const methodOf = (node: TestNode): string | null =>
+  (methods.get(node.id) ?? methods.get(node.path.slice(0, -1).join(SEP)))?.name ?? null;
+
 let requests: RequestId[] = [];
 let generation = 0;
 
@@ -141,6 +189,8 @@ export async function discover(refresh = false): Promise<void> {
     rebuild();
   }
   useUnitTests.setState({ discovering: false });
+  const root = useProject.getState().project?.root;
+  if (root && configs.length) void readTestSources(testDirs(root, useUnitTests.getState().projects));
 }
 
 export function stopDiscovery() {
@@ -156,6 +206,7 @@ export function resetUnitTests() {
   stopDiscovery();
   methods.clear();
   discovered.clear();
+  resetTestSources();
   before.clear();
   useUnitTests.setState(initial());
 }
@@ -238,6 +289,14 @@ export type UnitTestMode = "run" | "debug" | "coverage";
 /** Runs, debugs or covers the tests under `ids` (all tests without any): one run per project. */
 export async function runUnitTests(ids: readonly string[], mode: UnitTestMode): Promise<void> {
   const { projects, results } = useUnitTests.getState();
+  const service = maybeFlowTests();
+  const flows = [...new Set(ids.flatMap((id) => flowOf(id)?.path ?? []))];
+  const all = !ids.length || ids.includes(FLOWS);
+  // Only running says something of a flow: it is another program's code.
+  const flowRun =
+    mode === "run" && service && (all || flows.length)
+      ? service.run(all ? service.list().map((f) => f.path) : flows)
+      : undefined;
   const chosen = ids.length ? selection(ids) : new Map(projects.map((p) => [p, null] as const));
   for (const [project, names] of chosen) {
     const count = names?.length ?? 0;
@@ -257,6 +316,7 @@ export async function runUnitTests(ids: readonly string[], mode: UnitTestMode): 
     // oxlint-disable-next-line no-await-in-loop -- see above
     else await executeAction("run.runConfig", config);
   }
+  await flowRun;
 }
 
 function markRunning(results: TestResults, project: UnitTestProject, names: string[] | null) {
@@ -318,6 +378,18 @@ export function applyRun(session: Pick<RunSession, "config">, tests: TestResults
   useUnitTests.setState((s) => ({ version: s.version + 1 }));
 }
 
+/** The tests and flow requests that failed last, for Rerun Failed Tests. */
+export function failedIds(): string[] {
+  const out: string[] = [];
+  const visit = (n: TestNode) => {
+    if (n.children.length) n.children.forEach(visit);
+    else if (n.own === "failed") out.push(n.id);
+  };
+  useUnitTests.getState().results.roots.forEach(visit);
+  flowResults(maybeFlowTests()?.list() ?? []).roots.forEach(visit);
+  return out;
+}
+
 /** Watches the Run window's sessions: each finished .NET test run updates the tree. */
 export function watchTestRuns(): () => void {
   const done = new Set<string>();
@@ -334,6 +406,9 @@ export function watchTestRuns(): () => void {
 /** The file and line of a test or class; VSTest discovery reports none, so its sources are searched. */
 export async function locate(node: TestNode): Promise<{ path: string; line?: number } | null> {
   if (node.location) return { path: node.location.path, line: node.location.line };
+  const name = methodOf(node);
+  const source = name && sourceOf(name);
+  if (source) return { path: source.path, line: source.line + 1 };
   const { projects } = useUnitTests.getState();
   const project = projects.find((p) => p.name === node.path[0]);
   const root = useProject.getState().project?.root;

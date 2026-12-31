@@ -27,6 +27,11 @@ pub fn run(identifier: &str) -> Option<i32> {
         ide_cli::attach_console();
         return Some(ide_design::cli::run(args.to_vec(), "openidea design"));
     }
+    if let Some(args) = flows_command(&args) {
+        #[cfg(windows)]
+        ide_cli::attach_console();
+        return Some(ide_http::cli::run(args, "openidea flows"));
+    }
     #[cfg(target_os = "linux")]
     if desktop_entry_launch(&args, std::io::IsTerminal::is_terminal(&std::io::stdout())) {
         return Some(exec_app(&args));
@@ -46,6 +51,11 @@ pub fn run(identifier: &str) -> Option<i32> {
 /// `./design`.
 fn design_command(args: &[String]) -> Option<&[String]> {
     args.split_first().filter(|(first, _)| *first == "design").map(|(_, rest)| rest)
+}
+
+/// The arguments of `openidea flows …`, which needs no app either. A folder of that name is `./flows`.
+fn flows_command(args: &[String]) -> Option<&[String]> {
+    args.split_first().filter(|(first, _)| *first == "flows").map(|(_, rest)| rest)
 }
 
 /// The desktop entry starts `openidea`, `openidea --new-window` and `openidea <link>` by name, so the

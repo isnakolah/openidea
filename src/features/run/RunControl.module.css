@@ -2,15 +2,16 @@
    with the chooser's Running rows. */
 
 /* One width in every state: the name takes what the buttons and the slot leave, so with or without a slot
-   Run, Debug and Stop stay where they are. The slot has a button's room of its own. */
+   Run and Debug stay where they are. Stop comes before them, in room of the name. */
 .control {
   --run-slot-width: 52px;
   --run-chevron-room: calc(12px + var(--space-2));
   --run-name-width: calc(
-    var(--run-control-width) - 2 * var(--space-2) - 12px - var(--space-2) - var(--run-chevron-room) - 1px - 4 *
-      var(--bar-group-button)
+    var(--run-control-width) - 2 * var(--space-2) - 16px - var(--space-2) - var(--run-chevron-room) - 1px - 2 *
+      var(--bar-group-button) - var(--run-slot-room, 0px) - var(--run-stop-room, 0px)
   );
   --toolbar-name-width: var(--run-name-width);
+  position: relative;
   inline-size: var(--run-control-width);
 }
 :global(:root[data-compact]) .control {
@@ -24,9 +25,11 @@
   --toolbar-label-max: 160px;
   inline-size: auto;
 }
-/* The slot takes the rest of its room from the name. */
 .control[data-slot] {
-  --toolbar-name-width: calc(var(--run-name-width) - var(--run-slot-width) + var(--bar-group-button));
+  --run-slot-room: var(--run-slot-width);
+}
+.control[data-stop] {
+  --run-stop-room: var(--bar-group-button);
 }
 .chooser {
   flex: 1 1 auto;
@@ -71,6 +74,52 @@
   --run-dot: var(--danger);
   box-shadow: none;
 }
+/* The configuration's icon, its state on the corner. */
+.kind {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.corner,
+.failedMark {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -3px;
+}
+.corner {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--run-dot, var(--success));
+}
+.corner[data-phase="paused"] {
+  background: var(--warning);
+}
+.failedMark {
+  display: flex;
+  inset-inline-end: -7px;
+  bottom: -6px;
+  --icon-color: var(--danger);
+}
+/* Over the mark of a run that failed: its log. */
+.log {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(16px + 2 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+}
+.log:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 /* An agent started it. */
 .pulse {
   animation: run-mark-pulse 1.6s ease-in-out infinite;
@@ -81,7 +130,7 @@
   }
 }
 
-/* Something to act on: the port to open, the exit code to see the log of, the pause to show. */
+/* Something to act on: the port to open, the pause to show. */
 .slot {
   display: inline-flex;
   align-items: center;
@@ -100,9 +149,6 @@
 }
 .slot[data-tone="warning"] {
   color: var(--warning);
-}
-.slot[data-tone="danger"] {
-  color: var(--danger);
 }
 .slotText {
   min-inline-size: 0;
@@ -169,6 +215,10 @@
   flex: none;
   inline-size: var(--run-slot-width);
 }
+.noStop {
+  flex: none;
+  inline-size: var(--bar-group-button);
+}
 @media (max-width: 860px) {
   .noSlot {
     display: none;
@@ -178,10 +228,6 @@
   flex: none;
   display: flex;
 }
-.mark.wide {
-  width: 16px;
-  height: 16px;
-}
 .waits {
   color: var(--warning);
 }
@@ -189,7 +235,7 @@
 .button {
   width: var(--bar-group-button);
 }
-/* Run is the only green; Debug stays grey until pointed at; Stop is red, dimmed with nothing to stop. */
+/* Run is the only green; Debug stays grey until pointed at; Stop is red. */
 .run:not(:disabled) {
   color: var(--success);
 }
@@ -220,7 +266,7 @@
     display: none;
   }
   .control[data-slot] {
-    --toolbar-name-width: var(--run-name-width);
+    --run-slot-room: 0px;
   }
 }
 @media (min-width: 861px) {
