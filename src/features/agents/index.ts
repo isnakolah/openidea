@@ -33,7 +33,6 @@ import {
   registerOverlay,
   registerRunningAgentTasksProvider,
   registerSessionHeaderItem,
-  registerStatusItem,
   registerTitleItem,
   registerToolWindow,
   toolWindowService,
@@ -86,7 +85,6 @@ import { activateAgentDiffReview } from "./AgentDiffReview";
 import { registerSelectionButton } from "./selectionButton";
 import { registerReviewActions } from "./review/actions";
 import { reviewExtension } from "./review/editor";
-import { ReviewStatus } from "./review/ReviewStatus";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -605,14 +603,6 @@ export function activate(): () => void {
         () => useSessionsUi((s) => s.open),
         () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
       ),
-    }),
-    // MERGE-DESIGN(M11-A2): upstream's review count stays in the status bar; its Agents status item stays out.
-    registerStatusItem({
-      id: "agents.review",
-      align: "right",
-      priority: 4,
-      title: "Agent Changes to Review",
-      component: ReviewStatus,
     }),
     registerSelectionButton(),
     registerEditorContribution({ id: "agents.review", extensions: reviewExtension }),

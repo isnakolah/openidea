@@ -5723,7 +5723,6 @@
   "{count} file to review": "{count} file to review",
   "{count} files to review": "{count} files to review",
   "Go to the next agent change waiting for Keep or Undo": "Go to the next agent change waiting for Keep or Undo",
-  "Agent Changes to Review": "Agent Changes to Review",
   "Log tag": "Log tag",
   "App package or mine": "App package or mine",
   "Whole log line": "Whole log line",
@@ -20298,5 +20297,6 @@
   "Stop Listening for PHP Debug Connections": "Stop Listening for PHP Debug Connections",
   "Cannot listen for PHP debug connections": "Cannot listen for PHP debug connections",
   "PHP Debug Connections": "PHP Debug Connections",
-  "Insert type placeholders in the documentation comment stub": "Insert type placeholders in the documentation comment stub"
+  "Insert type placeholders in the documentation comment stub": "Insert type placeholders in the documentation comment stub",
+  "Open conversations": "Open conversations"
 }
