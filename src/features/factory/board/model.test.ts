@@ -4,6 +4,7 @@ import type { Member, OwnWork, TaskCard } from "@/platform/ipc";
 import { boardScenes } from "../sample/scenes/board";
 import { workScenes } from "../sample/board";
 import { at } from "../sample/people";
+import { draftedReview } from "../sample/review";
 import { CANCEL, CANCEL_UNTIL, EVENT, reposOrders, splitOrders, TAKE_OFF } from "../sample/repos";
 import { card as makeCard, decision, tableForTwo } from "../sample/table";
 import { nameOf } from "../shared/names";
@@ -445,6 +446,13 @@ describe("the tasks that hold the Builders", () => {
   it("are not the ones that are held, which leave their place", () => {
     const hold = { reason: "decision", text: "Waits for you" } as TaskCard["hold"];
     expect(busy([building(1), building(2, { hold })])).toEqual([]);
+  });
+
+  it("are not the person's own work or reviews", () => {
+    const { review } = draftedReview().card;
+    expect(busy([building(1), building(2, { review }), own(3, {})].map((c) => ({ ...c, state: "building" })))).toEqual(
+      [],
+    );
   });
 
   it("are the ones the Builders are on when those stand elsewhere, and none while paused", () => {

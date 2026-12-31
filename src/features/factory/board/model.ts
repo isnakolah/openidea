@@ -463,7 +463,7 @@ export function buildersBusy(factory: Pick<FactorySnapshot, "cards" | "members" 
   if (factory.paused) return [];
   const { builders } = factory.limits;
   const building = factory.cards
-    .filter((c) => c.state === "building" && !isOutside(c) && !isHeld(c) && !isParent(c))
+    .filter((c) => c.state === "building" && !isOutside(c) && !c.review && !isHeld(c) && !isParent(c))
     .map((c) => c.id);
   if (building.length >= builders) return building;
   const held = factory.members.flatMap((m) =>

@@ -247,6 +247,9 @@ interface Place {
   most: number;
 }
 
+/** Not a ticket the board only shows, nor the person's own work or review: nobody on the team takes those. */
+export const isForTeam = (card: TaskCard) => !card.mirror && !card.own && !card.review;
+
 /** Stopped until somebody does something about it. */
 const isStopped = ({ hold, people }: TaskCard) =>
   hold?.reason === "setAside" ||
@@ -269,7 +272,7 @@ export function placesTaken({ cards, members }: Pick<FactorySnapshot, "cards" | 
   // A card names who has it, also while they finish another one first; while the Committer sorts, only the member does.
   const at = (state: TaskCard["state"], team: typeof members) =>
     cards
-      .filter((c) => c.state === state && !c.mirror && !c.own && !c.review && !isStopped(c))
+      .filter((c) => c.state === state && isForTeam(c) && !isStopped(c))
       .filter((c) => team.some((m) => m.task === c.id || c.people.includes(m.name)))
       .map((c) => c.id)
       .sort((a, b) => a - b);
