@@ -348,3 +348,36 @@ The tables of the Factory pages, except the one of the repositories, now name th
 - The repeat of the whole book differs in one drawing, `factory-lead/lead-long`: the caret in the message box stood at the end of
   the text and not at its start, by when the text came. The capture now puts it at the end, where a person who writes has it
   (`capture/screens/registered.ts`). The page was taken again, and four repeats of it are the same.
+
+## Builds 12 and 13
+
+Build 12 is 30934fbf93. Build 13 is 210815eda4: on top of it the kind and the branch of a started factory, the canvas without
+white flashes, and the kept pictures made faster.
+
+What was mended on the way to build 13:
+
+- A drawing counted as painted when it was loaded. One loaded out of view then came into view white, and in Chromium also one
+  that had left the view and came back. It counts as painted now two frames after it is loaded and in view (`design/Picture.tsx`).
+  Its test fails on both older versions.
+- The reason a part of the Team page was not saved ended with a Latin full stop in Chinese.
+
+What was looked at:
+
+- The production bundle with 1,500 states, zoomed out to 5 or 6 % and back, in two window sizes: no white place in WebKit or
+  Chromium. At most 114 frames were in the page. In WebKit the fast pass is screenshots, not every painted frame.
+- The kept pictures in a development session of the app, with the screen locked, so the page was told that it is visible: 1,500
+  states out of 377 whole drawings of this repository in 78 s, p50 27 ms, p95 56 ms, none refused; the 9 in view after 0.42 s.
+  While typing, only pictures already begun were finished. 40 were compared with their documents, none was wrong.
+- The chat at its end and scrolled up, while the page, the file and the answer change: it stays where it was in both browsers,
+  at 1440 and 900 px.
+
+Tests at 210815eda4:
+
+- Units: 53,037 passed, 27 skipped, 5 failed, all five older.
+- Browsers: 3,722 tests, 3,546 passed, 176 failed; repeated, 21 of those passed and 155 failed. 143 of the 155 were red at
+  e642a67b10 already. The other 12 pass at upstream's 99fed33709: their pages differ here (one Markdown view button, a request
+  file opens as a form, one action in the status bar's notice, no New Task button at that place). None is of the factory.
+- Canvas: first view 37.6 ms, pan and zoom p95 16.7 ms, no frame dropped.
+
+Built: a full capture had 192 of 630 states different. The 121 with the Team page's new lines or the canvas's ground are taken into the
+book; the other 71 are behind the product since the upstream merge.
