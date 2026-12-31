@@ -85,7 +85,10 @@
 .item:empty {
   display: none;
 }
-.bar > .widget,
+.bar > .widget {
+  flex: none;
+}
+/* On its own: an engine without `:has()` drops the whole rule, with every selector in its list. */
 .item:has([data-toolbar-label]) {
   flex: none;
 }
@@ -429,7 +432,9 @@
 /* Then what else runs and the port go, and the names get short. */
 @media (max-width: 860px) {
   .factory [data-run-others],
-  .factory [data-run-slot],
+  .factory [data-run-slot] {
+    display: none;
+  }
   .buildAndRun > .item:not(:has(> :not([data-run-others]))) {
     display: none;
   }
@@ -454,7 +459,9 @@
 /* ---- what a bar gives up when that is not enough: by its own room, not the window's ----
    `FIT_STEPS` in toolbarLabelWidth.ts has the order. First what else runs and the port. */
 
-.bar[data-toolbar-fit~="2"] :is([data-run-others], [data-run-slot], [data-run-no-slot]),
+.bar[data-toolbar-fit~="2"] :is([data-run-others], [data-run-slot], [data-run-no-slot]) {
+  display: none;
+}
 .bar[data-toolbar-fit~="2"] .buildAndRun > .item:not(:has(> :not([data-run-others]))) {
   display: none;
 }

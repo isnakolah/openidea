@@ -1277,6 +1277,7 @@ mod tests {
                 "user's commit".into(),
                 options,
                 ide_core::RequestId::next(),
+                crate::ops::Channel::new(|_| {}),
             )
             .await
             .unwrap();
@@ -1309,6 +1310,7 @@ mod tests {
                 "user's second".into(),
                 options,
                 ide_core::RequestId::next(),
+                crate::ops::Channel::new(|_| {}),
             )
             .await
             .unwrap();

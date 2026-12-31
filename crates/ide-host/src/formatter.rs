@@ -1242,7 +1242,7 @@ async fn provider_edits(
     let mut selected = None;
     if forced_dprint || auto_dprint {
         project.require_file_trust(&snap.path)?;
-        let tools = Tools::new(&host.local_data_dir);
+        let tools = Tools::new(&host.local_data_dir).with_downloads(settings.tool_downloads.clone());
         let custom = ide_sdk::apply::setting_path(&root, &dprint.path);
         let (path, root) = (snap.path.clone(), root.clone());
         let covers =
@@ -1276,7 +1276,10 @@ async fn provider_edits(
     {
         takes_over = project_takes_over(tool, snap.language.as_str(), &snap.path, || {
             let custom = ide_sdk::apply::setting_path(&root, &settings.languages.formatter(tool).path);
-            Tools::new(&host.local_data_dir).formatter_command(tool.name(), &snap.path, custom.as_deref()).is_ok()
+            Tools::new(&host.local_data_dir)
+                .with_downloads(settings.tool_downloads.clone())
+                .formatter_command(tool.name(), &snap.path, custom.as_deref())
+                .is_ok()
         });
         if !takes_over
             && match doc {
@@ -1335,7 +1338,7 @@ async fn provider_edits(
             .await
             .map_err(|e| IdeError::internal(e.to_string()))?;
     }
-    let tools = Tools::new(&host.local_data_dir);
+    let tools = Tools::new(&host.local_data_dir).with_downloads(settings.tool_downloads.clone());
     let unsupported_range = range.is_some() && !formatter::supports_range(tool, &config);
     let project_root = root.clone();
     let configuration_directory = settings.languages.ruff.configuration_directory.clone();

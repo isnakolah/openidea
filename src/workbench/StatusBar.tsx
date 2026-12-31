@@ -630,7 +630,7 @@ export function BackgroundTasksHost() {
                     <span className={styles.workState}>{backgroundProjectState(project)}</span>
                     <span className={styles.workActions}>
                       <IconButton
-                        icon="external-link"
+                        icon="move-to-window"
                         size="small"
                         title="Open in New Window"
                         aria-label={tx`Open ${path} in a new window`}

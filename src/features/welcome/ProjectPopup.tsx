@@ -10,7 +10,7 @@ import { groupProjects, projectKey } from "@/platform/projectList";
 import { parseRemoteLocation } from "@/platform/remote";
 import { IconButton, PickerPopup, type IconName } from "@/ui";
 import type { ProjectPopupProps } from "@/workbench/contributions";
-import type { ProjectWindowOverride } from "@/workbench/projectWindow";
+import { requestProjectWindow, type ProjectWindowOverride } from "@/workbench/projectWindow";
 import { runOffer } from "./offer";
 import styles from "./ProjectPopup.module.css";
 import { ProjectField, ProjectRows } from "./ProjectRows";
@@ -21,7 +21,7 @@ import { useProjectList } from "./useProjectList";
 /** The buttons beside the field; the phone has two of its own. */
 const ACTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "file.newProject", title: "New Project…", icon: "plus" },
-  { id: "file.openProject", title: "Open…", icon: "folder-open" },
+  { id: "file.openProject", title: "Open…", icon: "open" },
   { id: "vcs.clone", title: "Clone Repository…", icon: "branch" },
   { id: "remote.connect", title: "Remote Development…", icon: "remote" },
   { id: "phone.projectsAndConnections", title: "Switch Project…", icon: "remote-hop" },
@@ -54,7 +54,9 @@ function useOpenProjects(): OpenProject[] {
 function openEntry({ m, open }: ProjectEntry, override: ProjectWindowOverride | null) {
   // An open project goes to its window; the phone opens it alongside the desktop's.
   if (open && !import.meta.env.VITE_OPENIDEA_PHONE && !parseRemoteLocation(m.project.path))
-    void call(commands.windowOpenProject(m.project.path, false, [], false)).catch(() => undefined);
+    void requestProjectWindow(m.project.path, false)
+      .then((outcome) => outcome.kind === "current" && openRecent(m.project, override))
+      .catch(() => undefined);
   // Opening a remote location focuses the window already connected to it.
   else void openRecent(m.project, override);
 }

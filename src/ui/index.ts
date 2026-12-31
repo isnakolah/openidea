@@ -65,7 +65,6 @@ export { pointerRests } from "./pointerRests";
 export { useSanitizedField } from "./useSanitizedField";
 export { useFrozenWhileWindowResizes } from "./useFrozenWhileWindowResizes";
 export * from "./rowSelection";
-export * from "./LogPane";
 export * from "./Chip";
 export * from "./StatusMark";
 export * from "./NumberedChoices";

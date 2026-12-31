@@ -7,7 +7,7 @@ import { executeAction, getAction } from "@/platform/actions";
 import { create } from "zustand";
 import { useContextKeys } from "@/platform/context";
 import { tx } from "@/platform/i18n";
-import type { RunId, RunInfo, RunOwner } from "@/platform/ipc";
+import type { RunConfig, RunId, RunInfo, RunOwner } from "@/platform/ipc";
 import {
   notifications,
   toolWindowService,
@@ -17,7 +17,7 @@ import {
 } from "@/workbench/contributions";
 import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
-import { compoundChildren } from "./configs";
+import { compoundChildren, configLabel } from "./configs";
 import { ownerOf, starterOf } from "./owner";
 import { placeName, placeOfConfig, useHostRuns, waitsInLine, worktreeAt, type Place } from "./places";
 import {
@@ -166,6 +166,8 @@ export function runProcesses(
   attached: ReadonlySet<string> = new Set(),
   /** What the host says runs and waits, in all places. */
   hosts: readonly RunInfo[] = [],
+  /** The configurations, to tell same-named ones apart by their module. */
+  configs: readonly RunConfig[] = [],
 ): RunProcess[] {
   const list: RunProcess[] = [
     ...sessions
@@ -173,7 +175,7 @@ export function runProcesses(
       .filter((s) => s.runId === null || !attached.has(`${s.config.id}\u0000${s.runId}`))
       .map((s): RunProcess => ({
         key: `run:${s.id}`,
-        name: s.config.name,
+        name: configLabel(s.config, configs),
         configId: s.config.id,
         status: isWaiting(s, hosts)
           ? "waiting"
@@ -264,12 +266,13 @@ export function useRunProcesses(): RunProcess[] {
   const services = useDebugRunSessions((s) => s.serviceSessions);
   const building = useContextKeys((s) => !!s["build.running"]);
   const hosts = useHostRuns((s) => s.runs);
+  const configs = useRun((s) => s.configs);
   const attached = new Set(
     services
       .filter((d) => d.status !== "terminated" && d.processId !== null)
       .map((d) => `${d.config.id}\u0000${d.processId}`),
   );
-  return runProcesses(sessions, debug, apps, building, attached, hosts);
+  return runProcesses(sessions, debug, apps, building, attached, hosts, configs);
 }
 
 interface PendingLaunch {

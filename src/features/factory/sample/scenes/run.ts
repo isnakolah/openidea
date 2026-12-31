@@ -349,6 +349,7 @@ async function pause() {
         rerun: nothing,
         stop: nothing,
         resume: nothing,
+        show: nothing,
       },
     ],
   });

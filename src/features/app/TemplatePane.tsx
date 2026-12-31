@@ -6,11 +6,13 @@ import {
   call,
   commands,
   isCancelled,
+  isErrorKind,
   isTauri,
   nextRequestId,
   type Field,
   type GeneratorInfo,
   type Requirement,
+  type RemoteTarget,
   type ScaffoldEvent,
   type Sdk,
   type SdkKind,
@@ -24,7 +26,9 @@ import { openRemoteProject } from "@/workbench/projectWindow";
 import { PaneForm, PaneRow, PlaceFields, usePaneFrame, usePaneHost, type PaneFrame } from "@/workbench/newProject/Pane";
 import { setPlace, usePlace } from "@/workbench/newProject/place";
 import { remoteLocation, routeNewProject, useRemote } from "@/platform/remote";
-import { Checkbox, DependencyPicker, Icon, Input, Select, type SelectOption, T, hasIcon } from "@/ui";
+import { sshSessionName, useLocalSshConfigs } from "@/platform/sshSessions";
+import { sshLabel } from "@/platform/remoteSettings";
+import { Button, Checkbox, DependencyPicker, Icon, Input, Select, type SelectOption, T, hasIcon } from "@/ui";
 import {
   effectiveValues,
   fieldError,
@@ -117,8 +121,7 @@ function saveLocation(key: string, dir: string) {
   }
 }
 
-function locationKey(): string {
-  const target = useRemote.getState().session?.target;
+function locationKey(target = useRemote.getState().session?.target): string {
   return target ? `${LOCATION_KEY}.${remoteLocation(target, "/")}` : LOCATION_KEY;
 }
 
@@ -238,10 +241,19 @@ export function TemplatePane({
   const [free, setFree] = useState(DEFAULT_NAME);
   const name = place.name ?? free;
   const nameEdited = place.name !== null;
-  /** The project path last found taken (something other than an empty folder is there). */
-  const [takenPath, setTakenPath] = useState<string | null>(null);
+  const configs = useLocalSshConfigs(standalone);
+  /** The SSH configuration the project is created on (`""`: this computer or the location's WSL distribution). */
+  const [ssh, setSsh] = useState("");
+  /** The location typed or chosen per SSH configuration; this computer's is the shared place. */
+  const [sshLocations, setSshLocations] = useState<Record<string, string>>({});
   const [start, setStart] = useState(() => presetLocation ?? initialLocation());
-  const location = place.location ?? start;
+  const location = ssh
+    ? (sshLocations[ssh] ?? (lastLocation(locationKey({ kind: "ssh", config: ssh })) || "~"))
+    : (place.location ?? start);
+  const setLocation = (dir: string) =>
+    ssh ? setSshLocations((all) => ({ ...all, [ssh]: dir })) : changePlace({ location: dir });
+  /** The project path last checked, and why it cannot be created there. */
+  const [checked, setChecked] = useState<{ path: string; error: string | null } | null>(null);
   /** The chosen parent POM (`""` = none); `null` until one is chosen. */
   const [chosenParent, setChosenParent] = useState<string | null>(null);
   const [git, setGit] = useState(!joins);
@@ -250,10 +262,12 @@ export function TemplatePane({
   const [dynamic, setDynamic] = useState<{ id: string; key: string; fields: Field[] } | null>(null);
   const [dynamicError, setDynamicError] = useState<string | null>(null);
   // Tagged with their generator, so another generator's warnings don't linger until its own check returns.
-  const [requirements, setRequirements] = useState<{ generator: string; list: Requirement[] }>({
-    generator: "",
-    list: [],
-  });
+  const [requirements, setRequirements] = useState<{
+    generator: string;
+    valuesKey: string;
+    list: Requirement[];
+    error?: string;
+  } | null>(null);
   /** Installed SDKs by kind, once detected. */
   const [sdks, setSdks] = useState<Partial<Record<string, Sdk[]>>>({});
   const detecting = useRef(new Set<string>());
@@ -267,46 +281,54 @@ export function TemplatePane({
       .catch(() => {});
   }, [presetLocation]);
 
-  const { host, distro } = useProjectHost(location.trim(), standalone);
+  const { host, distro } = useProjectHost(location.trim(), standalone && !ssh);
+  const target = useMemo<RemoteTarget | null>(
+    () => (ssh ? { kind: "ssh", config: ssh } : distro !== null ? { kind: "wsl", distro } : null),
+    [ssh, distro],
+  );
+  /** The machine the form runs on, as a key: `null` for this one. */
+  const machine = target ? remoteLocation(target, "/") : null;
+  const [retry, setRetry] = useState(0);
   const hostLocation = host?.path ?? "";
 
   // Before the effects that call the backend: they run where the project will be.
   useEffect(() => {
-    if (!standalone) return;
-    routeNewProject(distro);
-    return () => routeNewProject(null);
-  }, [standalone, distro]);
+    if (standalone) routeNewProject(target);
+  }, [standalone, target]);
 
-  /** The templates of a WSL distribution the location is in; this machine's are `localCatalog`. */
-  const [distroCatalog, setDistroCatalog] = useState<{
-    distro: string;
+  /** The templates of the SSH host or WSL distribution the project goes to; this machine's are `localCatalog`. */
+  const [awayCatalog, setAwayCatalog] = useState<{
+    machine: string;
     list: readonly GeneratorInfo[] | null;
     error: string | null;
   } | null>(null);
   useEffect(() => {
     let live = true;
     // What was detected or chosen on another machine doesn't apply to this one.
+    setRequirements(null);
+    setChecked(null);
+    setDynamicError(null);
     setSdks({});
     setEdited({});
     setDynamic(null);
     detecting.current = new Set();
-    if (distro === null) return;
-    setDistroCatalog({ distro, list: null, error: null });
+    if (machine === null) return;
+    setAwayCatalog({ machine, list: null, error: null });
     commands
       .scaffoldCatalog()
       .then((list) => {
         if (!live) return;
-        setDistroCatalog({ distro, list, error: null });
+        setAwayCatalog({ machine, list, error: null });
         if (!preset && !list.some((g) => g.id === selected)) onSelect("empty");
       })
-      .catch((e: unknown) => live && setDistroCatalog({ distro, list: null, error: errorText(e) }));
+      .catch((e: unknown) => live && setAwayCatalog({ machine, list: null, error: errorText(e) }));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reloaded per machine only
-  }, [distro]);
-  const away = distro !== null ? (distroCatalog?.distro === distro ? distroCatalog : null) : null;
-  const catalog = distro === null ? localCatalog : (away?.list ?? NO_GENERATORS);
+  }, [machine, retry]);
+  const away = machine !== null ? (awayCatalog?.machine === machine ? awayCatalog : null) : null;
+  const catalog = machine === null ? localCatalog : (away?.list ?? NO_GENERATORS);
   const catalogError = away?.error ?? null;
 
   const generator = catalog.find((g) => g.id === selected) ?? null;
@@ -363,13 +385,21 @@ export function TemplatePane({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch per generator, server and SDK only
   }, [dynamicKey, generator?.dynamic]);
 
+  // Cancel the old host's options before clearing its route.
+  useEffect(() => {
+    if (standalone) return () => routeNewProject(null);
+  }, [standalone]);
+
   useEffect(() => {
     if (!generator) return;
     let live = true;
     const timer = setTimeout(() => {
       call(commands.scaffoldRequirements(generator.id, JSON.parse(valuesKey) as Values))
-        .then((list) => live && setRequirements({ generator: generator.id, list }))
-        .catch(() => live && setRequirements({ generator: generator.id, list: [] }));
+        .then((list) => live && setRequirements({ generator: generator.id, valuesKey, list }))
+        .catch(
+          (e: unknown) =>
+            live && setRequirements({ generator: generator.id, valuesKey, list: [], error: errorText(e) }),
+        );
     }, 300);
     return () => {
       live = false;
@@ -396,7 +426,9 @@ export function TemplatePane({
   const syntaxError = projectNameError(name);
   const folder = projectFolder(generator?.directory, fields, name, ownValues);
   const remote = useRemote((s) => s.session);
-  const invalidLocation = !!remote && remote.os !== "windows" && !location.trim().startsWith("/");
+  const invalidLocation = ssh
+    ? !!hostLocation && !/^(?:~(?:\/|$)|\/|[a-zA-Z]:[\\/])/.test(hostLocation)
+    : !!remote && remote.os !== "windows" && !location.trim().startsWith("/");
   const path = hostLocation && !syntaxError && !invalidLocation ? joinPath(hostLocation, folder) : "";
   const moduleLocationError = moduleRoot && path && !isModuleLocation(moduleRoot, path);
   const nameError =
@@ -404,11 +436,13 @@ export function TemplatePane({
     (invalidLocation ? "Enter an absolute location" : null) ??
     (moduleLocationError ? "Create the module inside the opened project" : null) ??
     namePatternError(generator?.namePattern, name) ??
-    (path && takenPath === path ? "A folder with this name already exists and is not empty" : null);
+    (checked?.path === path ? checked.error : null);
 
+  const configuring = job === null;
+  const ready = !ssh || (!!away?.list && configuring);
   useEffect(() => {
     const dir = hostLocation;
-    if (nameEdited || !dir || invalidLocation) return;
+    if (!ready || nameEdited || !dir || invalidLocation) return;
     let live = true;
     const timer = setTimeout(() => {
       call(commands.scaffoldFreeName(dir, DEFAULT_NAME))
@@ -419,16 +453,31 @@ export function TemplatePane({
       live = false;
       clearTimeout(timer);
     };
-  }, [hostLocation, distro, nameEdited, invalidLocation]);
+  }, [hostLocation, target, ready, nameEdited, invalidLocation]);
 
   useEffect(() => {
-    if (!path) return;
+    if (!path || !ready) return;
     let live = true;
     const dir = hostLocation;
     const timer = setTimeout(() => {
-      call(commands.scaffoldTargetTaken(dir, folder))
-        .then((taken) => live && setTakenPath(taken ? path : null))
-        .catch(() => {});
+      // SSH needs a new directory. The local and WSL wizards also accept an empty one.
+      const check = ssh
+        ? call(commands.scaffoldFreeName(dir, folder)).then((free) => free !== folder)
+        : call(commands.scaffoldTargetTaken(dir, folder));
+      check
+        .then(
+          (taken) =>
+            live &&
+            setChecked({
+              path,
+              error: !taken
+                ? null
+                : ssh
+                  ? "A file or folder with this name already exists"
+                  : "A folder with this name already exists and is not empty",
+            }),
+        )
+        .catch((e: unknown) => live && ssh && setChecked({ path, error: errorText(e) }));
     }, 150);
     return () => {
       live = false;
@@ -436,26 +485,37 @@ export function TemplatePane({
     };
     // `path` already reflects `location` and `name`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, distro]);
+  }, [path, target, ready]);
   const visibleFields = fields.filter((f) => isVisible(f, values) && !(preset && f.id in preset.values));
   const invalidField = visibleFields.find((f) => fieldError(f, values[f.id] ?? ""));
-  const missing = requirements.generator === generator?.id ? requirements.list.filter((r) => !r.satisfied) : [];
+  const missing =
+    requirements && requirements.generator === generator?.id ? requirements.list.filter((r) => !r.satisfied) : [];
   // A service with nothing to add (`dotnet` missing) leaves the fixed fields, which is a loaded answer.
   const loadingDynamic = !!generator?.dynamic && dynamic?.key !== dynamicKey && !dynamicError;
-  const invalid = !generator || !!nameError || !hostLocation || !!invalidField || missing.length > 0 || loadingDynamic;
+  const sshError =
+    ssh && (!configs.some((c) => c.id === ssh) ? tx("SSH configuration not found") : requirements?.error);
+  const pending =
+    !!ssh &&
+    (checked?.path !== path ||
+      requirements?.generator !== generator?.id ||
+      requirements?.valuesKey !== valuesKey ||
+      !!sshError);
+  const invalid =
+    pending || !generator || !!nameError || !hostLocation || !!invalidField || missing.length > 0 || loadingDynamic;
 
   const browse = async () => {
     const dir = await choosePath({
       directory: true,
       title: "Project Location",
       defaultPath: invalidLocation ? undefined : location || undefined,
+      ...(ssh ? { ssh } : {}),
     });
-    if (dir) changePlace({ location: dir });
+    if (dir) setLocation(dir);
   };
 
   const create = async () => {
     if (invalid || job || !generator) return;
-    const key = locationKey();
+    const key = locationKey(target?.kind === "ssh" ? target : undefined);
     const request = nextRequestId();
     const channel = new Channel<ScaffoldEvent>();
     const next: Job = {
@@ -464,6 +524,7 @@ export function TemplatePane({
       error: null,
       cancel: () => void commands.cancelRequest(request).catch(() => {}),
     };
+    if (ssh) setChecked(null);
     setJob(next);
     channel.onmessage = (e) =>
       setJob((j) =>
@@ -488,7 +549,12 @@ export function TemplatePane({
         ),
       );
       // The project window opens the share's folder through the distribution.
-      const dir = distro === null ? created : `//wsl.localhost/${distro}${created}`;
+      const dir =
+        target?.kind === "ssh"
+          ? remoteLocation(target, created)
+          : distro === null
+            ? created
+            : `//wsl.localhost/${distro}${created}`;
       if (!joins) saveLocation(key, location.trim());
       saveRemembered(fields, submitted);
       if (onCreated) {
@@ -501,7 +567,13 @@ export function TemplatePane({
       else await openProjectWithPolicy(dir);
     } catch (e) {
       if (isCancelled(e)) setJob(null);
-      else setJob((j) => (j ? { ...j, error: errorText(e) } : j));
+      else {
+        const error =
+          ssh && isErrorKind(e, "unavailable")
+            ? `${txTemplate(errorText(e))}\n${tx`Check ${path} on the SSH host before trying again.`}`
+            : errorText(e);
+        setJob((j) => (j ? { ...j, error } : j));
+      }
     }
   };
 
@@ -560,6 +632,28 @@ export function TemplatePane({
       title={preset?.title ?? generator?.name ?? (moduleRoot ? "New Module" : "New Project")}
       about={xcode ? `${tx(APPLE_PLATFORMS.find((p) => p.id === platform)?.label ?? "")} · ${about ?? ""}` : about}
     >
+      {/* MERGE-DESIGN(M11-W1): upstream's SSH host choice for a new project, placed above Name. */}
+      {standalone && !joins && (configs.length > 0 || ssh) && (
+        <PaneRow label="Create in:" htmlFor="np-host">
+          <Select
+            id="np-host"
+            className={styles.fieldSelect}
+            value={ssh}
+            options={[
+              { value: "", verbatim: true, label: distro ? tx`WSL: ${distro}` : tx("This computer") },
+              ...configs.map((c) => ({
+                value: c.id,
+                label: sshSessionName(c),
+                detail: tx`SSH: ${sshLabel(c)}`,
+                verbatim: true,
+                verbatimDetail: true,
+              })),
+            ]}
+            onChange={setSsh}
+            aria-label={tx("Create in:")}
+          />
+        </PaneRow>
+      )}
       <PlaceFields
         nameLabel={xcode ? "Product Name:" : "Name:"}
         autoFocus
@@ -567,7 +661,7 @@ export function TemplatePane({
         typed={nameEdited}
         onName={(to) => changePlace({ name: to })}
         location={location}
-        onLocation={(to) => changePlace({ location: to })}
+        onLocation={setLocation}
         onBrowse={isTauri() ? () => void browse() : undefined}
         error={
           nameError
@@ -581,9 +675,12 @@ export function TemplatePane({
       {catalogError && (
         <PaneRow>
           <div className={styles.error}>{txTemplate(catalogError)}</div>
+          <Button onClick={() => setRetry((n) => n + 1)}>
+            <T>Retry</T>
+          </Button>
         </PaneRow>
       )}
-      {distro !== null && !away?.list && !catalogError && (
+      {machine !== null && !away?.list && !catalogError && (
         <PaneRow>
           <span className={styles.hint}>
             <T>Connecting to the host…</T>
@@ -633,6 +730,11 @@ export function TemplatePane({
       {dynamicError && (
         <PaneRow>
           <div className={styles.error}>{txTemplate(dynamicError)}</div>
+        </PaneRow>
+      )}
+      {sshError && (
+        <PaneRow>
+          <div className={styles.error}>{txTemplate(sshError)}</div>
         </PaneRow>
       )}
       {missing.map((r) => (

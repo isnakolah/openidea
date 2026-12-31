@@ -25,7 +25,7 @@ import { recentLocal, sortLocal, sortRemote } from "./branches";
 import { branchRef, conflictActions, openConflictsInstead, openMergeConflicts, recentBranches } from "./branchOps";
 import { mayChangeRepos } from "./agentGuard";
 import { confirmDialog, openDialog } from "./dialogs";
-import { rebaseFeedback } from "./operations";
+import { concludeMerge, rebaseFeedback } from "./operations";
 import { errorMessage, notifyUpdated, runOp, runRemote, saveAll } from "./ops";
 import { splitTracked } from "./pushTarget";
 import { runRebaseWithEditor } from "./rebaseEditor";
@@ -542,14 +542,16 @@ function MergeDialog({ initialRepo, onClose }: { initialRepo?: string | null; on
         title:
           outcome.kind === "readyToCommit" ? tx("Merge is ready to commit") : tx("Squash merge is ready to commit"),
         actions: [
-          {
-            label: "Commit…",
-            run: async () => {
-              if (!isCurrentProject()) return;
-              if (root) await selectRepo(root);
-              if (isCurrentProject()) await executeAction("vcs.commit");
-            },
-          },
+          outcome.kind === "readyToCommit" && root
+            ? concludeMerge(root)
+            : {
+                label: "Commit…",
+                run: async () => {
+                  if (!isCurrentProject()) return;
+                  if (root) await selectRepo(root);
+                  if (isCurrentProject()) await executeAction("vcs.commit");
+                },
+              },
         ],
       });
     } else if (outcome?.kind === "conflicts") {

@@ -121,9 +121,11 @@ function findLanguage(name: string): LanguageDescription | null {
     const contributed = known?.name === "C#" || known?.name === "HTTP";
     // A loose match in the first list wins only when the second has no such name.
     const own = ownModes.find((l) => l.name.toLowerCase() === key || l.alias.includes(key));
+    const found = own && !isNamed(known, key) ? own : known;
+    // As in the editor, a mode of our own replaces the stock one of the same name.
     langCache.set(
       key,
-      contributed ? findLanguageDescription(known.name, "") : own && !isNamed(known, key) ? own : known,
+      contributed ? findLanguageDescription(known.name, "") : (ownModes.find((l) => l.name === found?.name) ?? found),
     );
   }
   return langCache.get(key) ?? null;

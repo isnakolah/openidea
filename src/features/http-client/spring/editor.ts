@@ -90,7 +90,7 @@ export async function generateRequests(sourcePath: string, text: string, targets
   try {
     const root = useProject.getState().project?.root ?? null;
     const [host, lookup] = await Promise.all([
-      findHost(sourcePath, root, sourceReader),
+      findHost(sourcePath, root, sourceReader, targets[0]!.endpoint.framework === "Spring"),
       bodyLookup(
         sourcePath,
         parseSource(text),
@@ -196,8 +196,8 @@ export function springTarget(arg?: unknown) {
   const text = e.view.state.doc.toString();
   const at = offset ?? e.view.state.selection.main.head;
   const { spring, jaxrs } = allControllersIn(e.ctx.path, text);
-  const { controller, endpoint } = controllerAt(spring, jaxrs, at);
-  return { view: e.view, sourcePath: e.ctx.path, text, at, path, controller, endpoint };
+  const { controller, endpoint, framework } = controllerAt(spring, jaxrs, at);
+  return { view: e.view, sourcePath: e.ctx.path, text, at, path, controller, endpoint, framework };
 }
 
 /** The generate actions at the caret of the active editor. */
@@ -377,7 +377,8 @@ export async function copyUrlAtCaret(arg?: unknown): Promise<void> {
   }
   try {
     const root = useProject.getState().project?.root ?? null;
-    await writeClipboardText(requestAddress(await findHost(target.sourcePath, root, sourceReader), path));
+    const host = await findHost(target.sourcePath, root, sourceReader, target.framework === "spring");
+    await writeClipboardText(requestAddress(host, path));
   } catch (err) {
     notifications().notify({
       level: "error",

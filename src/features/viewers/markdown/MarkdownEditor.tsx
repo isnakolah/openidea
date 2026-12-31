@@ -20,6 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import clsx from "clsx";
+import { clickedPreviewLink, DIAGRAM_LINK_CLICK } from "./previewLink";
 import { EditorSelection, Text } from "@codemirror/state";
 import { editorController, useTabErrors, useTabs } from "@/editor/core/controller";
 import { Direction, EditorView } from "@codemirror/view";
@@ -136,6 +137,7 @@ import { ASYNC_PREVIEW_LENGTH, largePreview, previewMarkupWeight } from "./previ
 import { createPreviewWorker } from "./previewWorker";
 import { markTableMath, hasPreviewMathMarkup as hasMathMarkup } from "./tableMath";
 import { syncBalancedTableColumns } from "./tableAutoBalance";
+import { syncTableColumnWidths, useTableColumnResize } from "./tableColumnWidths";
 import { analyzeAndPreprocessMdx } from "./mdxStatic";
 import { readingAppliesTo, readingStyleVars, showsContents, useReadingSettings } from "@/platform/readingSettings";
 import { contentsEntries, headingsInHtml } from "./contents";
@@ -804,6 +806,7 @@ export function MarkdownPreview({
   const editorSelection = useLiveMarkdown((s) => s[path]?.editorSelection ?? "");
   const highlightSelection = useEditorPrefs().codeEditing.highlightSelection;
   const breaks = useMarkdownSoftLineBreaks() === "break";
+  const previewPaneRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const { stepZoom, indicator: zoomIndicator } = useMarkdownFontZoomIndicator(path, ref, fontSize, fontZoom, () =>
     ref.current?.focus(),
@@ -1038,6 +1041,7 @@ export function MarkdownPreview({
       const open = toggled.current.get(i);
       if (open !== undefined) d.open = open;
     });
+    syncTableColumnWidths(root, filePath);
     syncBalancedTableColumns(root);
     blocks.current = blocksOf(root, renderedSource);
     invalidatePreviewIndex(root);
@@ -1051,7 +1055,14 @@ export function MarkdownPreview({
         );
       }
     };
-  }, [markup, renderedSource, renderedBreaks, rendered.ready, slot, renderSvg, hasMath, path, runCommands]);
+  }, [markup, renderedSource, renderedBreaks, rendered.ready, slot, renderSvg, hasMath, path, filePath, runCommands]);
+
+  const { handleRef: tableColHandleRef, handleProps: tableColHandleProps } = useTableColumnResize(
+    previewPaneRef,
+    ref,
+    filePath,
+    markup,
+  );
 
   useLayoutEffect(() => {
     const root = ref.current;
@@ -1865,8 +1876,8 @@ export function MarkdownPreview({
     if (e.defaultPrevented || e.button !== 0) return;
     const root = ref.current;
     const el = e.target instanceof Element ? e.target : e.target instanceof Node ? e.target.parentElement : null;
-    const a = el?.closest<HTMLAnchorElement>("a[href]") ?? null;
-    if (!a) {
+    const link = root ? clickedPreviewLink(e.nativeEvent, root) : null;
+    if (!link) {
       const details = el?.closest("summary")?.parentElement;
       if (details instanceof HTMLDetailsElement && root) {
         toggled.current.set([...root.querySelectorAll("details")].indexOf(details), !details.open);
@@ -1892,7 +1903,7 @@ export function MarkdownPreview({
       return;
     }
     e.preventDefault();
-    const symbolAnchor = readingOn ? symbolLinkAt(a) : null;
+    const symbolAnchor = readingOn ? symbolLinkAt(link.element) : null;
     const symbolKey = symbolAnchor?.getAttribute("data-symbol-link");
     const symbol = symbolKey ? codeLinks.links.get(symbolKey) : undefined;
     if (symbolAnchor && symbolKey && symbol) {
@@ -1905,11 +1916,15 @@ export function MarkdownPreview({
       void maybeEditorService()?.openFile(to.path, { focus: true, selection: { line: to.line, col: 0 } });
       return;
     }
-    const rawHref = a.getAttribute("href") ?? "";
+    followLink(link.href, link.element, e.clientY);
+  };
+
+  const followLink = (rawHref: string, source: Element, clientY: number) => {
+    const root = ref.current;
     const target = resolveLink(filePath, rawHref);
     if (!target) return;
     const request = ++linkRequest.current;
-    const originLine = root ? previewLineAtClick(root, blocks.current, a, e.clientY, renderedSource.lines) : null;
+    const originLine = root ? previewLineAtClick(root, blocks.current, source, clientY, renderedSource.lines) : null;
     const scrollTo = (id: string) => {
       if (!root) return;
       const anchor =
@@ -1959,6 +1974,19 @@ export function MarkdownPreview({
       })();
   };
 
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const onDiagramLink = (event: Event) => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "string" || !(event.target instanceof Element))
+        return;
+      event.preventDefault();
+      followLink(event.detail, event.target, event.target.getBoundingClientRect().top);
+    };
+    root.addEventListener(DIAGRAM_LINK_CLICK, onDiagramLink);
+    return () => root.removeEventListener(DIAGRAM_LINK_CLICK, onDiagramLink);
+  });
+
   return (
     <div
       className={styles.previewStack}
@@ -1969,7 +1997,7 @@ export function MarkdownPreview({
     >
       <PreviewFind root={ref} shown={shown} previewOnly={!sync} />
       {readingOn && <CodeLinksStatus state={codeLinks} />}
-      <div className={clsx(styles.previewPane, readingOn && readingStyles.readingPane)}>
+      <div ref={previewPaneRef} className={clsx(styles.previewPane, readingOn && readingStyles.readingPane)}>
         {contentsShown && <ContentsSidebar root={ref} entries={contents} />}
         <div
           ref={ref}
@@ -2029,6 +2057,7 @@ export function MarkdownPreview({
             </Button>
           </div>
         )}
+        <div ref={tableColHandleRef} {...tableColHandleProps} />
         <Scrollbar target={ref} contentHeight={contentHeight} />
         <RenderedDocumentLayers root={ref} path={filePath} tabId={tabId} />
         <MarkdownFontZoomIndicator indicator={zoomIndicator} />

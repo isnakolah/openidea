@@ -3,6 +3,7 @@
  * the files each names, so local-only changes stay out), then push. Runs only from the user's
  * click, after a confirmation; the agent then hears the shas.
  */
+import { Channel } from "@tauri-apps/api/core";
 import { executeActionOrThrow, getAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, nextRequestId, type FileStatus_Serialize } from "@/platform/ipc";
@@ -138,6 +139,7 @@ export async function commitPlanned(args: ChatCardActionArgs, push: boolean): Pr
             exclude,
           },
           nextRequestId(),
+          new Channel<string>(),
         ),
       );
       made.push({ sha, subject: c.subject });

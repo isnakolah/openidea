@@ -1,5 +1,7 @@
 /** An agent task as an editor tab: the conversation and a composer. */
 import { firstEntry } from "./historyPage";
+import { selectionIn } from "./selection";
+import { useFormFactor } from "@/platform/formFactor";
 import { executeAction } from "@/platform/actions";
 import type { AgentTask } from "@/bindings";
 import { isWorktreeSession } from "./worktreePath";
@@ -11,11 +13,13 @@ import { usePaneShown, type EditorInput } from "@/workbench/contributions";
 import clsx from "clsx";
 import {
   type ComponentProps,
+  type Ref,
   type RefObject,
   Fragment,
   useCallback,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -66,9 +70,17 @@ import { CoordinatorLink, PhoneDecisions, PhoneHeader } from "./PhoneConversatio
 import { useSwarm } from "./swarm";
 import swarmStyles from "./Swarm.module.css";
 
-export function SessionEditor({ input, docked = false }: { input: EditorInput; docked?: boolean }) {
+export function SessionEditor({
+  input,
+  docked = false,
+  ref,
+}: {
+  input: EditorInput;
+  docked?: boolean;
+  ref?: Ref<FocusedSession>;
+}) {
   const id = (input.data as { task: string }).task;
-  return <TaskSession key={id} id={id} docked={docked} />;
+  return <TaskSession ref={ref} key={id} id={id} docked={docked} />;
 }
 
 /**
@@ -125,7 +137,33 @@ function useSessionBreakpoints(ref: RefObject<HTMLDivElement | null>, active: bo
   }, [ref, active]);
 }
 
-function TaskSession({ id, docked }: { id: string; docked: boolean }) {
+/** Keep Quote in the header, clear of the native Copy menu and selection handles. */
+function QuoteSelection({ root, task }: { root: RefObject<HTMLDivElement | null>; task: string }) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const stream = root.current?.querySelector<HTMLElement>("[data-native-selection]");
+    if (!stream) return;
+    const update = () => setText(selectionIn(stream));
+    update();
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, [root]);
+  if (!text.trim()) return null;
+  return (
+    <Button
+      icon="quote"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        window.getSelection()?.removeAllRanges();
+        void executeAction("agents.quoteReply", { task, text });
+      }}
+    >
+      Quote
+    </Button>
+  );
+}
+
+function TaskSession({ id, docked, ref }: { id: string; docked: boolean; ref?: Ref<FocusedSession> }) {
   // A kept-alive tab stays mounted behind the shown one: it isn't read there, nor searched.
   const shown = usePaneShown();
   const task = useAgents((s) => s.tasks.get(id));
@@ -184,6 +222,8 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
     !!task,
   );
   const canFocusInput = shown && !!task && task.status !== "archived" && !view && !(phone && member);
+  const touch = useFormFactor((s) => s.touch);
+  const selectionAction = touch && canFocusInput && <QuoteSelection root={sessionRoot} task={id} />;
   const session = useMemo<FocusedSession>(
     () => ({
       taskId: id,
@@ -196,6 +236,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
     }),
     [canFocusInput, id],
   );
+  useImperativeHandle(ref, () => session, [session]);
   useLayoutEffect(() => {
     if (shown && sessionRoot.current?.contains(document.activeElement)) setFocusedSession(session);
     return () => {
@@ -207,15 +248,15 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   }, [session]);
   const requestComposerFocus = useCallback(() => setInputFocus((n) => n + 1), []);
   useForwardComposerFocus(sessionRoot, canFocusInput, requestComposerFocus);
-  // Clicking the tab leaves focus on its header, which the editor area does not hand on to the content.
+  // Forward editor-tab focus to the composer. In the tool window keep arrow navigation on the tab strip.
   useEffect(() => {
     if (!canFocusInput || phone) return;
     const active = document.activeElement;
-    if (active && active !== document.body && !active.closest('[role="tab"]')) return;
+    if (active && active !== document.body && (docked || !active.closest('[role="tab"]'))) return;
     sessionRoot.current
       ?.querySelector<HTMLElement>("[data-agent-composer] .cm-content")
       ?.focus({ preventScroll: true });
-  }, [canFocusInput, phone]);
+  }, [canFocusInput, phone, docked]);
   const seat = task?.swarm ?? null;
   const coordinating = seat?.member === "coordinator";
   const jump = useObservabilityUi((s) => (s.jump?.task === id ? s.jump : undefined));
@@ -245,9 +286,10 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
       <div className={styles.conversation}>
         {!view &&
           (phone ? (
-            <PhoneHeader task={task} head={head} />
+            <PhoneHeader task={task} head={head} selectionAction={selectionAction} />
           ) : (
             <SessionHeader
+              selectionAction={selectionAction}
               task={task}
               entries={entries ?? null}
               head={head}

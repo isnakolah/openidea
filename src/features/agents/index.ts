@@ -33,6 +33,7 @@ import {
   registerOverlay,
   registerRunningAgentTasksProvider,
   registerSessionHeaderItem,
+  registerStatusItem,
   registerTitleItem,
   registerToolWindow,
   toolWindowService,
@@ -85,6 +86,7 @@ import { activateAgentDiffReview } from "./AgentDiffReview";
 import { registerSelectionButton } from "./selectionButton";
 import { registerReviewActions } from "./review/actions";
 import { reviewExtension } from "./review/editor";
+import { ReviewStatus } from "./review/ReviewStatus";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -565,7 +567,11 @@ export function activate(): () => void {
         const s = useAgents.getState();
         return !s.loaded || s.tasks.has(task);
       },
-      onClose: (input) => releaseClosedTaskCache((input.data as { task: string }).task),
+      onClose: (input) => {
+        const { task } = input.data as { task: string };
+        void import("./review/answers").then((m) => m.closeAnswers(task));
+        releaseClosedTaskCache(task);
+      },
     }),
     registerEditorKind({
       kind: HOME_KIND,
@@ -599,6 +605,14 @@ export function activate(): () => void {
         () => useSessionsUi((s) => s.open),
         () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
       ),
+    }),
+    // MERGE-DESIGN(M11-A2): upstream's review count stays in the status bar; its Agents status item stays out.
+    registerStatusItem({
+      id: "agents.review",
+      align: "right",
+      priority: 4,
+      title: "Agent Changes to Review",
+      component: ReviewStatus,
     }),
     registerSelectionButton(),
     registerEditorContribution({ id: "agents.review", extensions: reviewExtension }),
@@ -698,7 +712,8 @@ export function activate(): () => void {
         category: "Agents",
         when: "agentInputAvailable",
         // In a task view it wins over the editor's Go to Line; elsewhere it yields wherever that applies.
-        keyWhen: "!popupOpen && (agentSessionFocus || !(textEditorActive && (editorFocus || !toolWindowFocus)))",
+        keyWhen:
+          "!popupOpen && (agentSessionFocus || (!diffEditorFocus && !(textEditorActive && (editorFocus || !toolWindowFocus))))",
         run: () => inputSession()?.focusInput?.(),
       },
       {

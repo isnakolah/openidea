@@ -282,7 +282,10 @@
   white-space: nowrap;
 }
 
-.table [role="cell"][data-end],
+.table [role="cell"][data-end] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
 .table [role="columnheader"]:has(> [data-end]) {
   font-variant-numeric: tabular-nums;
   text-align: end;

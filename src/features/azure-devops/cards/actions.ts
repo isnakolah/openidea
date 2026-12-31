@@ -101,6 +101,7 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
               stage: c.files,
             },
             nextRequestId(),
+            new Channel<string>(),
           ),
         );
       }

@@ -566,17 +566,63 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
     );
 
     expect(screen.getByText("Waiting for network connection…")).toBeInTheDocument();
-    const card = screen.getByText("Connection lost").closest('[role="status"]');
     expect(screen.getByText(/^retrying in \d+s$/)).toBeInTheDocument();
     expect(screen.getByText(/^Automatic retries stop in 4\dm/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Automatic retry window" })).toHaveAttribute("aria-valuenow", "83");
-    expect(card).not.toBeNull();
+    // WorkingRow is a status too; the card's own announcement is the other one.
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContainEqual(
+      expect.stringMatching(/^Connection lost, retrying in \d+s$/),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Retry Now" }));
     await vi.waitFor(() => expect(backend.resumeTask).toHaveBeenCalledWith("n1"));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Stop" })[0]!);
     await vi.waitFor(() => expect(backend.cancel).toHaveBeenCalledWith("n1"));
+  });
+
+  it("does not put the ticking retry countdown in the network banner status live region", async () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const netTask = makeTask("n-live", {
+        status: "running",
+        retry: {
+          attempt: 3,
+          maxRetries: null,
+          retryAtMs: now + 25_000,
+          error: "ENOTFOUND api.anthropic.com",
+          deadlineMs: now + 50 * 60_000,
+        },
+      });
+      useAgents.setState({ tasks: new Map([["n-live", netTask]]) });
+      render(
+        <SessionComposer
+          task={netTask}
+          focusRequest={0}
+          focusRoot={{ current: null }}
+          entries={[]}
+          drafts={{ current: new Map() }}
+          changes={null}
+          commits={[]}
+          onOpenChanges={() => {}}
+          onOpenSubagent={() => {}}
+        />,
+      );
+
+      const visible = screen.getByText(/^retrying in \d+s$/);
+      expect(visible).toBeInTheDocument();
+      const visibleBefore = visible.textContent;
+      const statuses = screen.getAllByRole("status");
+      const announced = statuses.map((el) => el.textContent);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      expect(screen.getByText(/^retrying in \d+s$/).textContent).not.toBe(visibleBefore);
+      expect(screen.getAllByRole("status").map((el) => el.textContent)).toEqual(announced);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the retry number during backoff and offers Retry once Cursor keeps failing", async () => {

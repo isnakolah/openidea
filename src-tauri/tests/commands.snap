@@ -359,10 +359,12 @@ caches_schedule_invalidation                 always             desktop      bin
 caches_set_local_data_dir                    outside_restricted desktop      bindings sync
 cancel_request                               always             project_host bindings sync
 cancel_task                                  always             project_host bindings sync
+cargo_dependency_features                    trusted            project_host bindings async
 checkout_prepare                             always             desktop      bindings sync
 checkout_presented                           always             desktop      bindings sync
 checkout_show                                always             desktop      bindings async
 clear_caches                                 always             desktop      bindings async
+clipboard_change_count                       always             desktop      bindings async
 clipboard_file_list                          always             desktop      bindings async
 clipboard_has_files                          always             desktop      bindings sync
 clipboard_has_image                          always             desktop      bindings sync
@@ -388,6 +390,7 @@ db_apply_edits                               trusted            project_host bin
 db_approve_ducklake_source                   trusted            project_host bindings sync
 db_approve_external_tunnel                   trusted            desktop      bindings async
 db_approve_jdbc_source                       trusted            project_host bindings sync
+db_approve_pgpass                            trusted            desktop      bindings async
 db_catalog_table_details                     trusted            project_host bindings async
 db_catalog_table_page                        trusted            project_host bindings async
 db_completion                                trusted            project_host bindings async
@@ -404,6 +407,7 @@ db_ddl                                       trusted            project_host bin
 db_disconnect                                trusted            project_host bindings async
 db_drop_database                             trusted            project_host bindings async
 db_dump_info                                 trusted            desktop      bindings async
+db_edit_statements                           trusted            project_host bindings async
 db_execute                                   trusted            project_host bindings async
 db_execute_cursor                            trusted            project_host bindings async
 db_execute_file_stream                       trusted            project_host bindings async
@@ -417,6 +421,7 @@ db_import_global_sources                     always             desktop      bin
 db_jdbc_driver_classes                       trusted            project_host bindings async
 db_jdbc_drivers                              trusted            project_host bindings sync
 db_object_ddl                                trusted            project_host bindings async
+db_pgpass_review                             trusted            desktop      bindings async
 db_release_console                           trusted            project_host bindings async
 db_release_cursor                            trusted            project_host bindings sync
 db_release_result                            trusted            project_host bindings sync
@@ -432,6 +437,7 @@ db_save_sources                              trusted            project_host bin
 db_saved_catalog                             trusted            project_host bindings async
 db_schema_objects                            trusted            project_host bindings async
 db_schemas                                   trusted            project_host bindings async
+db_server_objects                            trusted            project_host bindings async
 db_server_version                            trusted            desktop      bindings async
 db_session_context                           trusted            project_host bindings async
 db_set_console_manual_commit                 trusted            project_host bindings async
@@ -443,6 +449,7 @@ db_source_folders                            trusted            project_host bin
 db_sources                                   trusted            project_host bindings sync
 db_statements                                trusted            project_host bindings async
 db_table_details                             trusted            project_host bindings async
+db_table_elements                            trusted            project_host bindings async
 db_table_grants                              trusted            project_host bindings async
 db_table_page                                trusted            project_host bindings async
 db_table_sizes                               trusted            project_host bindings async
@@ -522,6 +529,7 @@ debug_stream_trace_abort                     trusted            project_host bin
 debug_threads                                trusted            project_host bindings async
 debug_unity_processes                        trusted            project_host bindings async
 debug_variables                              trusted            project_host bindings async
+debug_wait_for_jvm                           trusted            project_host bindings async
 dependency_versions                          trusted            project_host bindings async
 deploy_compare                               trusted            project_host bindings async
 deploy_coverage                              always             project_host bindings async
@@ -568,6 +576,7 @@ docker_container_op                          trusted            project_host bin
 docker_container_stats                       trusted            project_host bindings async
 docker_container_stats_stream                trusted            project_host bindings async
 docker_container_top                         trusted            project_host bindings async
+docker_create                                trusted            project_host bindings async
 docker_devcontainer_set_limits               trusted            project_host bindings async
 docker_devcontainer_status                   trusted            project_host bindings async
 docker_disconnect                            always             project_host bindings async
@@ -861,6 +870,7 @@ lsp_code_actions                             trusted_file       project_host bin
 lsp_code_lens                                trusted_file       project_host bindings async
 lsp_color_presentations                      trusted_file       project_host bindings async
 lsp_completion                               trusted_file       project_host bindings async
+lsp_completion_triggers                      trusted_file       project_host bindings async
 lsp_doc_comment_stub                         trusted_file       project_host bindings async
 lsp_document_colors                          trusted_file       project_host bindings async
 lsp_document_highlights                      trusted_file       project_host bindings async
@@ -946,6 +956,7 @@ maven_goto_declaration                       trusted            project_host bin
 maven_local_repository                       always             project_host bindings async
 maven_managed_declarations                   trusted            project_host bindings async
 maven_pom_model_problems                     trusted            project_host bindings async
+maven_property_usages                        trusted            project_host bindings async
 maven_spring_starters                        trusted            project_host bindings async
 maven_undefined_properties                   trusted            project_host bindings async
 maven_update_dependency_version              trusted            project_host bindings async
@@ -957,7 +968,7 @@ mcp_report_problems                          trusted            project_host bin
 mcp_respond                                  trusted            project_host bindings sync
 mcp_respond_with                             trusted            project_host bindings sync
 mcp_server_status                            outside_restricted project_host bindings sync
-mcp_server_tools                             always             project_host bindings sync
+mcp_server_tools                             always             project_host bindings spawn
 mcp_set_focused_editor                       trusted            project_host bindings sync
 mcp_set_open_editors                         trusted            project_host bindings sync
 mcp_ui_ready                                 trusted            project_host bindings sync
@@ -1019,6 +1030,7 @@ p4_unshelve                                  trusted            project_host bin
 p4_workspaces                                trusted            project_host bindings sync
 path_completions                             always             project_host bindings async
 php_route_sources                            trusted            project_host bindings async
+pick_link                                    always             desktop      bindings async
 plots_delete                                 always             project_host bindings async
 plugin_activation_event                      trusted            desktop      bindings async
 plugin_answer_clipboard                      trusted            project_host bindings sync
@@ -1068,6 +1080,7 @@ plugin_log_tab_spawn                         trusted            desktop      bin
 plugin_market                                always             desktop      bindings async
 plugin_market_download                       always             desktop      bindings async
 plugin_market_install_set                    always             desktop      bindings async
+plugin_market_read_at                        always             desktop      bindings sync
 plugin_market_screenshots                    always             desktop      bindings async
 plugin_market_url                            always             desktop      bindings sync
 plugin_navigation_files                      trusted            project_host bindings async
@@ -1267,6 +1280,7 @@ sbt_sync                                     trusted            project_host bin
 sbt_unlink_projects                          trusted            project_host bindings async
 scaffold_catalog                             always             project_host bindings sync
 scaffold_create                              always             project_host bindings async
+scaffold_create_new                          always             project_host bindings async
 scaffold_free_name                           always             project_host bindings async
 scaffold_options                             always             project_host bindings async
 scaffold_requirements                        always             project_host bindings async
@@ -1304,6 +1318,7 @@ sdk_wsl_pythons                              trusted            project_host bin
 search_start                                 always             project_host bindings async
 search_validate                              always             project_host bindings sync
 set_recent_project_groups                    always             desktop      bindings sync
+settings_deployment_layers                   always             project_host bindings async
 settings_export                              always             desktop      bindings async
 settings_get                                 always             project_host bindings async
 settings_get_global                          always             project_host bindings async
@@ -1638,6 +1653,7 @@ window_take_launch                           always             desktop      bin
 window_take_settings_init                    always             desktop      bindings sync
 window_toggle_fullscreen                     always             desktop      bindings sync
 window_toggle_zoom                           always             desktop      bindings sync
+window_tool_window_behind                    always             desktop      bindings sync
 workflow_get                                 always             project_host bindings async
 workflow_ticket_worktree                     trusted            project_host bindings async
 workspace_attach                             always             project_host bindings async

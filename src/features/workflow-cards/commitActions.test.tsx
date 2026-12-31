@@ -16,6 +16,11 @@ const api = vi.hoisted(() => ({
   failCommit: false,
 }));
 
+vi.mock("@tauri-apps/api/core", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/core")>()),
+  Channel: class {},
+}));
+
 vi.mock("@/platform/ipc", async (original) => {
   const real = await original<typeof import("@/platform/ipc")>();
   return {

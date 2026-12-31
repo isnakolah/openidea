@@ -6,18 +6,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { open } from "@/platform/dialog";
 import { useTx } from "@/platform/i18n";
-import {
-  call,
-  commands,
-  isCancelled,
-  onIdeEvent,
-  type IrohHostInfo,
-  type RemoteEntry,
-  type RemoteTarget,
-} from "@/platform/ipc";
+import { call, commands, isCancelled, type IrohHostInfo, type RemoteEntry, type RemoteTarget } from "@/platform/ipc";
 import { ipcPath } from "@/platform/paths";
-import { localGlobalSettings, useRemoteProgress } from "@/platform/remote";
-import { sshLabel, type SshConfigValid, validateRemote } from "@/platform/remoteSettings";
+import { useRemoteProgress } from "@/platform/remote";
+import { sshLabel } from "@/platform/remoteSettings";
+import { useLocalSshConfigs } from "@/platform/sshSessions";
+import {
+  existingSshConfig,
+  loadSshConfigHosts,
+  sshConfigFromHost,
+  sshConfigHostDetail,
+  type SshConfigHost,
+} from "@/platform/sshConfigHosts";
+import { isWebMode } from "@/platform/webBridge";
 import { Button, Icon, IconButton, Input, ProgressBar, Select, Spinner } from "@/ui";
 import { useDialogWindow } from "@/workbench/dialogWindow";
 import { PaneForm, PaneRow, paneStyles, usePaneFrame, usePaneHost } from "@/workbench/newProject/Pane";
@@ -29,30 +30,9 @@ import { browsableFolders, listedDirectory, remoteParent, shownConnectForm, stag
 import styles from "./RemoteDev.module.css";
 
 const SSH_SETTINGS_PAGE = "tools.sshConfigurations";
+const LOCAL_SSH_PREFIX = "ssh-config:";
+const localSshValue = (alias: string) => `${LOCAL_SSH_PREFIX}${alias}`;
 const absolutePath = (path: string) => path.startsWith("/") || /^[A-Za-z]:\//.test(path);
-
-/**
- * This machine's SSH configurations: the connection is made from here. A remote project's
- * window has the remote host's settings, which don't list them.
- */
-function useLocalSshConfigs(): SshConfigValid[] {
-  const [configs, setConfigs] = useState<SshConfigValid[]>([]);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      void localGlobalSettings().then(
-        (s) => live && setConfigs(validateRemote(s).ssh.configs),
-        () => {},
-      );
-    load();
-    const off = onIdeEvent("settingsChanged", load);
-    return () => {
-      live = false;
-      off();
-    };
-  }, []);
-  return configs;
-}
 
 type Via = RemoteTarget["kind"];
 
@@ -62,7 +42,12 @@ const ABOUT: Record<Via, string> = {
   wsl: "The project runs in the WSL distribution; the IDE backend is installed there on first use.",
   devContainer: "Builds or starts the dev container of a local folder.",
 };
-const TITLE: Record<Via, string> = { ssh: "SSH", iroh: "P2P (iroh)", wsl: "WSL", devContainer: "Dev Container" };
+const TITLE: Record<Via, string> = {
+  ssh: "SSH",
+  iroh: "P2P (iroh)",
+  wsl: "WSL",
+  devContainer: "Dev Container",
+};
 
 export function RemotePane({ via: kind }: { via: Via }) {
   const { close } = usePaneHost();
@@ -70,7 +55,39 @@ export function RemotePane({ via: kind }: { via: Via }) {
   const tx = useTx();
   const configs = useLocalSshConfigs();
   const [picked, setSsh] = useState("");
-  const ssh = configs.some((c) => c.id === picked) ? picked : (configs[0]?.id ?? "");
+  const [localHosts, setLocalHosts] = useState<SshConfigHost[]>([]);
+  const importedConfigs = useRef(new Map<string, string>());
+  const localPicked = localHosts.find((host) => localSshValue(host.alias) === picked);
+  const ssh = configs.some((c) => c.id === picked)
+    ? picked
+    : localPicked
+      ? picked
+      : (configs[0]?.id ?? (localHosts[0] ? localSshValue(localHosts[0].alias) : ""));
+  useEffect(() => {
+    if (isWebMode()) return;
+    let live = true;
+    void loadSshConfigHosts().then(
+      (hosts) => live && setLocalHosts(hosts),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const ensureSshConfig = async (): Promise<string> => {
+    if (!ssh.startsWith(LOCAL_SSH_PREFIX)) return ssh;
+    const alias = ssh.slice(LOCAL_SSH_PREFIX.length);
+    const host = localHosts.find((candidate) => candidate.alias === alias);
+    if (!host) throw new Error(tx`SSH host ${alias} is no longer available.`);
+    const existing = existingSshConfig(configs, host.alias);
+    if (existing) return existing.id;
+    const known = importedConfigs.current.get(alias);
+    if (known) return known;
+    const config = sshConfigFromHost(host);
+    await call(commands.settingsSet("global", "ssh.configs", JSON.stringify([...configs, config])));
+    importedConfigs.current.set(alias, config.id);
+    return config.id;
+  };
   // Installed WSL distributions; none (or no WSL at all) hides the WSL choice.
   const [distros, setDistros] = useState<string[]>([]);
   const [distro, setDistro] = useState("");
@@ -82,16 +99,25 @@ export function RemotePane({ via: kind }: { via: Via }) {
   const [pairingBusy, setPairingBusy] = useState(false);
   const [path, setPath] = useState("~");
   const [localPath, setLocalPath] = useState("");
-  const [containerFolder, setContainerFolder] = useState<{ path: string; configs: string[]; error?: string } | null>(
-    null,
-  );
+  const [containerFolder, setContainerFolder] = useState<{
+    path: string;
+    configs: string[];
+    error?: string;
+  } | null>(null);
   const [pickedConfig, setPickedConfig] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [browse, setBrowse] = useState<{ dir: string; folders: RemoteEntry[] } | null>(null);
+  const [browse, setBrowse] = useState<{
+    dir: string;
+    folders: RemoteEntry[];
+  } | null>(null);
   // The folder being listed, the Project directory to restore if that listing is cancelled,
   // and whether keyboard focus was in the folder list.
-  const [listing, setListing] = useState<{ dir: string; before: string; refocus: boolean } | null>(null);
+  const [listing, setListing] = useState<{
+    dir: string;
+    before: string;
+    refocus: boolean;
+  } | null>(null);
   // Only the latest listing may update the dialog: a cancelled one, or one for another host, is dropped.
   const listingRun = useRef(0);
   const folderList = useRef<HTMLUListElement>(null);
@@ -150,6 +176,9 @@ export function RemotePane({ via: kind }: { via: Via }) {
     : iroh
       ? { kind: "iroh", host: irohHost }
       : { kind: "ssh", config: ssh };
+  const sshTarget = target;
+  /** An alias from `~/.ssh/config` becomes an SSH configuration only when it is opened. */
+  const importsHost = kind === "ssh" && ssh.startsWith(LOCAL_SSH_PREFIX);
 
   useEffect(() => {
     if (!absolutePath(folder)) return;
@@ -175,7 +204,10 @@ export function RemotePane({ via: kind }: { via: Via }) {
   const browseLocal = async () => {
     setError(null);
     try {
-      const picked = await open({ directory: true, defaultPath: absolutePath(folder) ? folder : undefined });
+      const picked = await open({
+        directory: true,
+        defaultPath: absolutePath(folder) ? folder : undefined,
+      });
       if (picked) changeFolder(ipcPath(picked));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -186,7 +218,10 @@ export function RemotePane({ via: kind }: { via: Via }) {
   const browseWsl = async () => {
     setError(null);
     try {
-      const picked = await open({ directory: true, defaultPath: wslSharePath(distro) });
+      const picked = await open({
+        directory: true,
+        defaultPath: wslSharePath(distro),
+      });
       if (!picked) return;
       const resolved = await commands.wslResolve(typeof picked === "string" ? picked : picked[0]!);
       if (!resolved || resolved.target.kind !== "wsl") {
@@ -293,8 +328,14 @@ export function RemotePane({ via: kind }: { via: Via }) {
       const dir = container ? folder : path.trim() || "~";
       const destination: RemoteTarget =
         container && config
-          ? { kind: "devContainer", folder, config: devContainerTargetConfig(containerConfigs, config) }
-          : target;
+          ? {
+              kind: "devContainer",
+              folder,
+              config: devContainerTargetConfig(containerConfigs, config),
+            }
+          : sshTarget.kind === "ssh" && sshTarget.config.startsWith(LOCAL_SSH_PREFIX)
+            ? { kind: "ssh", config: await ensureSshConfig() }
+            : sshTarget;
       const { parent } = useDialogWindow.getState();
       const opened = parent
         ? await requestConnect(parent, destination, dir)
@@ -309,13 +350,24 @@ export function RemotePane({ via: kind }: { via: Via }) {
     }
   };
 
-  const options = configs.map((c) => ({
-    value: c.id,
-    verbatim: true,
-    verbatimDetail: true,
-    label: c.name.trim() || sshLabel(c),
-    detail: sshLabel(c),
-  }));
+  const options = [
+    ...configs.map((c) => ({
+      value: c.id,
+      verbatim: true,
+      verbatimDetail: true,
+      label: c.name.trim() || sshLabel(c),
+      detail: sshLabel(c),
+    })),
+    ...localHosts
+      .filter((host) => !existingSshConfig(configs, host.alias))
+      .map((host) => ({
+        value: localSshValue(host.alias),
+        verbatim: true,
+        verbatimDetail: true,
+        label: host.alias,
+        detail: sshConfigHostDetail(host),
+      })),
+  ];
   const irohOptions = irohHosts.map((h) => ({
     value: h.id,
     verbatim: true,
@@ -352,7 +404,11 @@ export function RemotePane({ via: kind }: { via: Via }) {
         <PaneRow label="WSL distribution:">
           <Select
             value={distro || null}
-            options={distros.map((d) => ({ value: d, verbatim: true, label: d }))}
+            options={distros.map((d) => ({
+              value: d,
+              verbatim: true,
+              label: d,
+            }))}
             onChange={setDistro}
             aria-label={tx("WSL distribution")}
           />
@@ -435,8 +491,9 @@ export function RemotePane({ via: kind }: { via: Via }) {
         {/* SSH and P2P list over RPC; local and WSL folders open the desktop folder dialog. */}
         <IconButton
           icon="folder-open"
-          title="Browse"
-          disabled={busy || (!container && !name)}
+          aria-label="Browse"
+          title={importsHost ? "Open the project once to import this host." : "Browse"}
+          disabled={busy || (!container && !name) || importsHost}
           onClick={() => void (container ? browseLocal() : wsl ? browseWsl() : list(path.trim() || "~"))}
         />
       </PaneRow>
@@ -444,7 +501,11 @@ export function RemotePane({ via: kind }: { via: Via }) {
         <PaneRow label="Dev container configuration:">
           <Select
             value={config ?? null}
-            options={containerConfigs.map((value) => ({ value, label: value, verbatim: true }))}
+            options={containerConfigs.map((value) => ({
+              value,
+              label: value,
+              verbatim: true,
+            }))}
             disabled={busy}
             onChange={setPickedConfig}
             aria-label={tx("Dev container configuration")}

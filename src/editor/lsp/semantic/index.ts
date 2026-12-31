@@ -248,13 +248,34 @@ function serverTokenRanges(
 }
 
 const markCache = new Map<string, Decoration>();
-const markFor = (cls: string, source?: SemanticRange["source"], symbol?: string) => {
-  if (symbol !== undefined) return Decoration.mark({ class: cls, symbol });
+const markFor = (cls: string, source?: SemanticRange["source"]) => {
   const key = `${source ?? "semantic"}:${cls}`;
   let m = markCache.get(key);
   if (!m) markCache.set(key, (m = Decoration.mark({ class: cls, languageSyntax: source !== undefined })));
   return m;
 };
+
+// A server mark also remembers its spelling so edits can invalidate it. Share the mark, never
+// its positions, and only within this pass: file contents must not enter the global mark cache.
+function serverMarks(doc: Text) {
+  const byStyle = new Map<string, Map<string, Decoration>>();
+  // Bound the scratch space for generated files full of distinct names or long literals.
+  let remaining = 2_048;
+  return ({ className, from, to }: SemanticRange) => {
+    const symbol = doc.sliceString(from, to);
+    let symbols = byStyle.get(className);
+    let mark = symbols?.get(symbol);
+    if (!mark) {
+      mark = Decoration.mark({ class: className, symbol });
+      if (remaining && symbol.length <= 128) {
+        if (!symbols) byStyle.set(className, (symbols = new Map()));
+        symbols.set(symbol, mark);
+        remaining--;
+      }
+    }
+    return mark.range(from, to);
+  };
+}
 
 /**
  * The marks of `semanticRanges`; server marks carry their text (`symbol`), so a later
@@ -274,10 +295,9 @@ export function semanticMarks(
     language,
     tree,
   );
+  const serverMark = serverMarks(doc);
   return Decoration.set(
-    ranges.map((r) =>
-      markFor(r.className, r.source, r.source ? undefined : doc.sliceString(r.from, r.to)).range(r.from, r.to),
-    ),
+    ranges.map((r) => (r.source ? markFor(r.className, r.source).range(r.from, r.to) : serverMark(r))),
     true,
   );
 }
@@ -700,9 +720,8 @@ const semanticPlugin = ViewPlugin.fromClass(
       const shown = syntax.filter((r) => nonEmpty(r) && touches(r));
       const covered = rangeCoverage([...shown]);
       const add: Range<Decoration>[] = shown.map((r) => markFor(r.className, r.source).range(r.from, r.to));
-      for (const r of server)
-        if (nonEmpty(r) && touches(r) && !covered(r.from, r.to))
-          add.push(markFor(r.className, r.source, doc.sliceString(r.from, r.to)).range(r.from, r.to));
+      const serverMark = serverMarks(doc);
+      for (const r of server) if (nonEmpty(r) && touches(r) && !covered(r.from, r.to)) add.push(serverMark(r));
       for (const r of fallback)
         if (nonEmpty(r) && touches(r) && !covered(r.from, r.to))
           add.push(markFor(r.className, r.source).range(r.from, r.to));

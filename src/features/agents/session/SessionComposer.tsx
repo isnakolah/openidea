@@ -261,6 +261,7 @@ function RecoveryCard({
   safety,
   progress,
   progressLabel,
+  announcement,
   actions,
 }: {
   tone?: RecoveryTone;
@@ -272,13 +273,20 @@ function RecoveryCard({
   safety?: string | null;
   progress?: number | null;
   progressLabel?: string;
+  /** What a screen reader hears, for a card whose text ticks; the card itself is then no live region. */
+  announcement?: string;
   actions: ReactNode;
 }) {
   return (
     <div
       className={clsx(styles.banner, styles.recovery, tone === "danger" && styles.recoveryDanger)}
-      role={tone === "danger" ? "alert" : "status"}
+      role={announcement != null ? undefined : tone === "danger" ? "alert" : "status"}
     >
+      {announcement != null && (
+        <span className={styles.srOnly} role="status">
+          {announcement}
+        </span>
+      )}
       <div className={styles.recoveryHead}>
         <Icon name={icon} size={14} className={styles.bannerIcon} />
         <span className={styles.recoveryTitle}>{title}</span>
@@ -369,11 +377,23 @@ function WaitingForNetworkCard({ task }: { task: AgentTask }) {
   const left = Math.max(0, (retry.deadlineMs ?? now) - now);
   const remaining = formatDuration(left);
   const windowMs = (task.recoveryWindowMins ?? RETRY_WINDOW_MINS[networkRetryWindow] ?? 60) * 60_000;
+  const probing = wait > 0;
+  const title = tx("Connection lost");
+  const meta = probing ? tx`retrying in ${wait}s` : tx("checking connectivity");
+  // The countdown ticks; a screen reader hears the state only when it changes.
+  const [announced, setAnnounced] = useState(`${title}, ${meta}`);
+  const announcedProbing = useRef(probing);
+  useEffect(() => {
+    if (announcedProbing.current === probing) return;
+    announcedProbing.current = probing;
+    setAnnounced(`${title}, ${meta}`);
+  }, [probing, title, meta]);
   return (
     <RecoveryCard
       icon="clock"
-      title={tx("Connection lost")}
-      meta={wait > 0 ? tx`retrying in ${wait}s` : tx("checking connectivity")}
+      title={title}
+      meta={meta}
+      announcement={announced}
       progress={windowMs > 0 ? Math.min(1, left / windowMs) : null}
       progressLabel={tx("Automatic retry window")}
       detail={tx`Automatic retries stop in ${remaining}. The turn continues where it left off.`}
@@ -1660,7 +1680,7 @@ function scheduleMenuItems(task: AgentTask, composer: ComposerDraft): MenuItem[]
         prompt: scheduledPrompt(task, composer, text),
         kind: { kind: "sendLater", runAtMs: Date.now() + delaySecs * 1000 },
       });
-      updateComposer(task.id, emptyDraft());
+      clearConsumedDraft(task.id, composer);
       await refreshAutomations();
     } catch (e: unknown) {
       notifications().notify({
@@ -1680,7 +1700,7 @@ function scheduleMenuItems(task: AgentTask, composer: ComposerDraft): MenuItem[]
         prompt: scheduledPrompt(task, composer, text),
         kind: { kind: "loop", intervalSecs },
       });
-      updateComposer(task.id, emptyDraft());
+      clearConsumedDraft(task.id, composer);
       await refreshAutomations();
     } catch (e: unknown) {
       notifications().notify({
@@ -1747,7 +1767,7 @@ function scheduleMenuItems(task: AgentTask, composer: ComposerDraft): MenuItem[]
       icon: "plus",
       run: () => {
         const prefill = draftText.trim();
-        if (prefill) updateComposer(task.id, emptyDraft());
+        if (prefill) clearConsumedDraft(task.id, composer);
         openAutomationDialog({ prefillPrompt: prefill, prefillSettings: task });
       },
     },

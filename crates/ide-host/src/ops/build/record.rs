@@ -2,7 +2,7 @@
 //! whether a file changed since. Kept for the repository as a whole, so a window on a worktree
 //! knows what a window on the project knows, and written down, so a restart forgets nothing.
 
-use super::{load, with_profiles};
+use super::{load, with_maven_sync_options};
 use crate::ops::blocking_value;
 use crate::project::project_key;
 use crate::requests::Requests;
@@ -544,7 +544,7 @@ fn maven_up_to_date(root: &Path, cache: &Path, settings: &Settings) -> bool {
     if !root.join("pom.xml").is_file() || !matches!(ide_workspace::workspace::Workspace::load(root), Ok(None)) {
         return false;
     }
-    let model = with_profiles(
+    let model = with_maven_sync_options(
         load(&super::workspace::Scope::alone(root.to_path_buf(), cache.to_path_buf(), settings.clone())),
         cache,
     );

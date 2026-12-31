@@ -16,6 +16,7 @@ pub mod elevated;
 pub mod error;
 pub mod event;
 pub mod go;
+pub mod gradle;
 pub mod http_run;
 pub mod ids;
 pub mod ignored;
@@ -55,6 +56,7 @@ pub mod web_server_settings;
 pub mod work;
 pub mod workflow_settings;
 pub mod wsl;
+pub mod xml_encoding;
 
 pub use canonical::canonicalize;
 pub use error::{IdeError, IdeResult};

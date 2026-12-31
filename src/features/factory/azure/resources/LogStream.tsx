@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { AzLogLine, AzLogSetup, AzReplica } from "@/platform/ipc";
-import { Button, IconButton, LogPane, Select, type LogLine } from "@/ui";
+import { Button, IconButton, Select } from "@/ui";
+import { LogPane, type LogLine } from "@/ui/LogPane";
 import { usePaneShown } from "@/workbench/contributions";
 import { clock } from "../../shared/format";
 import { readError } from "../api";

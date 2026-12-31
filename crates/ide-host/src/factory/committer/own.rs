@@ -361,7 +361,7 @@ fn commit_one(
         stage: files.iter().map(|p| IpcPath(top.join(p))).collect(),
         ..CommitOptions::default()
     };
-    let done = repo.commit_with_cancel(&message, &options, encoding, cancel);
+    let done = repo.commit_with_cancel(&message, &options, encoding, cancel, &|_| {});
     // It may have been made although something after it went wrong.
     let head = git::head(top)?;
     if head != before {

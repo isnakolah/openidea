@@ -246,7 +246,63 @@ export function balloonTimeout(n: Pick<IdeNotification, "sticky" | "actions">): 
   return n.actions?.some((a) => a.undo) ? UNDO_BALLOON_TIMEOUT : BALLOON_TIMEOUT.info;
 }
 const MAX_HISTORY = 200;
+/** Balloons on screen at once; extras are dropped from the queue. */
+const MAX_BALLOONS = 3;
 let seq = 0;
+/** Logged balloons defer to the Notifications tool window while it is open. */
+let balloonListOpen = false;
+/** Whether a balloon stack is on screen: only then are balloons beyond the visible three dropped. */
+let balloonStackShown = false;
+
+/** Errors and sticky balloons with an action yield only to another sticky balloon. */
+function holdsBalloonSlot(n: Pick<IdeNotification, "level" | "sticky" | "actions">): boolean {
+  return n.level === "error" || (n.sticky && (n.actions?.length ?? 0) > 0);
+}
+
+function balloonCandidates(items: IdeNotification[], listOpen: boolean): IdeNotification[] {
+  return items.filter((n) => n.balloon && (!listOpen || !n.logged));
+}
+
+/** Newest balloons that fit on screen; a later info never pushes out a held slot. */
+export function visibleBalloons(items: IdeNotification[], listOpen: boolean): IdeNotification[] {
+  const candidates = balloonCandidates(items, listOpen);
+  if (candidates.length <= MAX_BALLOONS) return candidates;
+  const visible = candidates.slice(0, MAX_BALLOONS);
+  const visibleIds = new Set(visible.map((n) => n.id));
+  for (const n of candidates) {
+    if (visibleIds.has(n.id) || !holdsBalloonSlot(n)) continue;
+    const victim = [...visible].reverse().find((v) => !v.sticky && v.level !== "error");
+    if (!victim) break;
+    visibleIds.delete(victim.id);
+    visibleIds.add(n.id);
+    visible[visible.findIndex((v) => v.id === victim.id)] = n;
+  }
+  return candidates.filter((n) => visibleIds.has(n.id));
+}
+
+function dropBalloon(items: IdeNotification[], id: number): IdeNotification[] {
+  return items.flatMap((x) => (x.id !== id ? [x] : x.logged ? [{ ...x, balloon: false }] : []));
+}
+
+/** Drops balloons that do not fit among the visible three, as `dismissBalloon` does. */
+function dropOverflowBalloons() {
+  // The status bar's news queue keeps them: it shows one at a time.
+  if (!balloonStackShown) return;
+  const { items } = useNotifications.getState();
+  const keep = new Set(visibleBalloons(items, balloonListOpen).map((n) => n.id));
+  const drop = balloonCandidates(items, balloonListOpen).filter((n) => !keep.has(n.id));
+  if (!drop.length) return;
+  useNotifications.setState((s) => ({
+    items: drop.reduce((next, n) => dropBalloon(next, n.id), s.items),
+  }));
+}
+
+/** `shown`: a balloon stack is on screen; where news goes to the status bar there is none. */
+export function setBalloonListOpen(open: boolean, shown = true) {
+  balloonListOpen = open;
+  balloonStackShown = shown;
+  dropOverflowBalloons();
+}
 
 /**
  * OS toasts for a burst of balloons (an external agent editing files while OpenIDEA
@@ -340,6 +396,7 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
   if (balloon && earlier) replaceNews(String(earlier.id), String(id));
   // The way back from what was just done is at hand at once, whatever else waits to be read.
   if (balloon && n.actions?.some((a) => a.undo)) frontNews(String(id));
+  if (balloon) dropOverflowBalloons();
   // OS toast owns the chime when system notifications are on and the app is backgrounded.
   const systemOn = useProject.getState().settings?.notifications?.systemNotifications !== false;
   const backgrounded = typeof document !== "undefined" && !document.hasFocus();
@@ -402,7 +459,7 @@ export function recordNotification(n: {
 export function dismissBalloon(id: number) {
   useNotifications.setState((s) => ({
     // Unlogged notifications only existed for their balloon.
-    items: s.items.flatMap((x) => (x.id !== id ? [x] : x.logged ? [{ ...x, balloon: false }] : [])),
+    items: dropBalloon(s.items, id),
   }));
 }
 

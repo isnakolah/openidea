@@ -368,7 +368,6 @@
   "file:src/features/services/ServicesTree.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/services/createContainer.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/services/dialogs.tsx": "later: its dialog, popup or menu has no recipe yet.",
-  "file:src/features/settings/OverrideFileTypePopup.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/settings/components/FontPicker.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/settings/components/SshFolderDialog.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/features/settings/keymap/KeymapDialogs.tsx": "later: its dialog, popup or menu has no recipe yet.",
@@ -481,5 +480,16 @@
   "file:src/workbench/newProject/holders.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/workbench/review/CommentEditor.tsx": "later: its dialog, popup or menu has no recipe yet.",
   "file:src/workbench/toolwindows/ToolWindows.tsx": "later: its dialog, popup or menu has no recipe yet.",
-  "file:src/editor/CodePreview.tsx": "later: its dialog, popup or menu has no recipe yet."
+  "file:src/editor/CodePreview.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/editor/lsp/JavaCreateClassDialog.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/coverage/CoveragePopup.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/plugins/ReportPluginIssueDialog.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/run/RecentTestsPopup.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/scratch/ChooserPopup.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/services/createObject.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/settings/pages/AssociateFileTypeDialog.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/settings/pages/SshBody.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/features/vcs/LocalHistory.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/ui/lazy.tsx": "later: its dialog, popup or menu has no recipe yet.",
+  "file:src/workbench/LanguagePopup.tsx": "later: its dialog, popup or menu has no recipe yet."
 }

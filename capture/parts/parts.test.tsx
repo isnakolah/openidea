@@ -1,8 +1,12 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
-import * as ui from "@/ui";
+import * as barrel from "@/ui";
+import * as logPane from "@/ui/LogPane";
 import { notDrawn, partFrames, type PartFrame } from "./list";
 import { Part } from "./parts";
+
+/** The design system: the `@/ui` barrel and the parts it leaves out so windows that don't show them don't load them. */
+const ui: Record<string, unknown> = { ...barrel, ...logPane };
 
 /** A component is exported with a capital first letter and is a function or what `forwardRef` makes. */
 const isComponent = ([name, value]: [string, unknown]) =>

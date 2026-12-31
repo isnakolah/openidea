@@ -1,6 +1,6 @@
 /** Markdown in agent replies, in the real conversation: browser defaults don't suit a narrow chat. */
 import { expect, test, type Page } from "@playwright/test";
-import { maximizeAgents } from "./fixtures";
+import { maximizeAgents, openFromTree } from "./fixtures";
 
 const TASK = {
   id: "t1",
@@ -124,6 +124,14 @@ test("previews a linked local screenshot on hover", async ({ page }) => {
   await expect(image).toBeVisible();
   await link.press("Tab");
   await expect(card).toBeHidden();
+});
+
+test("a ./ link jumps to the requested line in the tab opened from the project tree", async ({ page }) => {
+  const reply = await openReply(page, "[Build script](./build.gradle.kts#L3)");
+  await openFromTree(page, "build.gradle.kts");
+  await reply.getByRole("link", { name: "Build script" }).click();
+  await expect(page.locator(".cm-lineNumbers .cm-activeLineGutter")).toHaveText("3");
+  await expect(page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab")).toHaveCount(1);
 });
 
 test("opens Windows file links in the editor at their line and column", async ({ page }) => {

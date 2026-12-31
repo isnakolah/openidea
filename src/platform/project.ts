@@ -252,7 +252,15 @@ export function dirname(path: string): string {
   // Windows paths (`C:\p\src`, `\\server\share`) separate with `\` too; on POSIX it is a file-name character.
   const windows = /^([A-Za-z]:[\\/]|\\\\)/.test(path);
   const i = windows ? Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) : path.lastIndexOf("/");
-  return i <= 0 ? "/" : path.slice(0, i);
+  if (i <= 0) return "/";
+
+  let parent = path.slice(0, i);
+  if (/^[A-Za-z]:[/\\]/.test(path) && i === 2) parent = path.slice(0, 3);
+
+  const unc = path.match(/^(\\\\[^\\]+\\[^\\]+)/)?.[1];
+  if (unc && (path === unc || (parent.length < unc.length && unc.startsWith(parent)))) return unc;
+
+  return parent;
 }
 
 /** One spelling for all of a path's, to keep something by it: what `samePath` compares. */
