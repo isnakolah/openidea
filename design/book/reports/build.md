@@ -381,3 +381,31 @@ Tests at 210815eda4:
 
 Built: a full capture had 192 of 630 states different. The 121 with the Team page's new lines or the canvas's ground are taken into the
 book; the other 71 are behind the product since the upstream merge.
+
+## Build 14
+
+Build 14 is 03b8b27e43. On top of build 13 it holds upstream up to 9c416704d1, open conversations as tabs in the Agents window,
+the count of files to review on a task's Shelf, the Builders in use counted as the engine counts them, and a request file with
+an agent's change waiting, which opens in Source.
+
+Tests before it:
+
+- Units at 567999106c: 58,346 passed, 27 skipped, 7 failed: five older, and two of `OverviewText.test.tsx`, which pass alone
+  (three times out of three).
+- Rust at 567999106c (the app, `ide-core`, `ide-factory`, the factory integration): 1,650 passed.
+- At 03b8b27e43, which adds frontend changes only: units of the agents, the app pages and the workbench, 4,421 passed, 2 failed,
+  both older.
+
+Tests after it:
+
+- Browsers at 03b8b27e43, the specs of the factory, the canvas, the agents and seven fitted ones: 1,653 passed, 70 failed;
+  repeated, 1 passed and 69 failed. 54 of the 69 were red at 210815eda4. The other 15 are upstream's tests of pages that differ
+  here.
+- Those 15 and three older ones were fitted afterwards, in the merge of fix/upstream-tests-2 and in f9b4308d59. The two specs they
+  are in pass whole at f9b4308d59, 81 of 81 in Chromium and WebKit. The other specs were not repeated there.
+- Follow no longer throws for a task that names no agent. This came after the build.
+
+Built at 6489041118: a full capture of 602 screens, 630 states, none failed, taken twice. In the first run
+`factory-design/approve` did not open in time; taken alone it came three times out of three. Between the two runs only
+`factory-setup-page/page-failed` changed: its stack trace has a number of the development server in it, so it changes with
+every capture.
