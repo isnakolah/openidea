@@ -299,7 +299,7 @@ test("a reassigned Replace shortcut still runs in the Markdown preview", async (
       if (id === "file.save") document.body.dataset.saved = "true";
     });
   });
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await preview.getByRole("heading", { name: "Preview keyboard shortcuts" }).click();
   await expect(preview).toBeFocused();
@@ -519,9 +519,9 @@ test("keeps the preview block width while switching layouts", async ({ workbench
     return { observer, records };
   });
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect.poll(width).toBeGreaterThan(splitWidth);
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect.poll(width).toBeCloseTo(splitWidth, 0);
 
   const lostWidth = await widthChanges.evaluate(({ observer, records }) => {
@@ -949,7 +949,7 @@ test("a chord bound to Replace stays out of the Markdown preview", async ({ work
     await editorService().openFile(path);
     useKeymap.setState({ overrides: { "find.replaceInFile": ["Meta+Shift+F9 Meta+Shift+F10"] } });
   });
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   const playChord = async () => {
     await page.keyboard.press("Meta+Shift+F9");
     await page.keyboard.press("Meta+Shift+F10");
@@ -972,7 +972,7 @@ test("a chord bound to Replace stays out of the Markdown preview", async ({ work
   await expect(replace).toBeHidden();
   await expect(previewField).toBeFocused();
 
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await page.locator(".cm-content").click();
   await playChord();
   await expect(replace).toBeVisible();
@@ -1010,7 +1010,7 @@ test("Select All and Copy follow the focused Markdown preview across tabs", asyn
       },
       { name, label },
     );
-    await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+    await chooseMarkdownView(page, "Preview Only");
     await assertCopy(label);
   }
   await page.getByRole("tab", { name: /first\.md/ }).click();
@@ -1046,7 +1046,7 @@ test("restores the reading position when a block above it grows after reopening"
     },
     { path, source },
   );
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   const target = preview.locator("#user-content-2-target-section");
   await expect(target).toHaveCount(1);
@@ -1117,7 +1117,7 @@ for (const mode of ["Preview Only", "Editor and Preview"] as const) {
       { firstPath, otherPath, source },
     );
 
-    await page.getByRole("button", { name: mode, exact: true }).click();
+    await chooseMarkdownView(page, mode);
     const preview = page.getByRole("document", { name: "Markdown preview" }).first();
     await expect(preview).toBeVisible();
     await preview.getByText("First needle appearance here.", { exact: true }).click();

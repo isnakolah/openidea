@@ -28,10 +28,13 @@ export const tookView = (path: string) =>
     return { byPath };
   });
 
+export const askView = (path: string, view: View) =>
+  useAskedView.setState((s) => ({ byPath: { ...s.byPath, [path]: view } }));
+
 /** The file's tab, a flow or not; `step` (0-based) selects one, `view` is the form or the source. */
 export const openFlow = (path: string, o: Focus & { step?: number; view?: View } = {}) => {
   if (o.step !== undefined) selectStep(path, o.step);
-  if (o.view) useAskedView.setState((s) => ({ byPath: { ...s.byPath, [path]: o.view! } }));
+  if (o.view) askView(path, o.view);
   void editorService().openFile(path, { focus: o.focus ?? true, preview: o.preview });
 };
 

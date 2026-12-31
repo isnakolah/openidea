@@ -1,5 +1,5 @@
 /** Deployment diff over an in-memory server: no SSH or filesystem writes. */
-import { test, expect, stubDesktop } from "./fixtures";
+import { test, expect, runFromNews, stubDesktop } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 for (const theme of ["light", "dark"]) {
@@ -64,14 +64,24 @@ for (const theme of ["light", "dark"]) {
     const writes = () => page.evaluate(() => (window as unknown as { deploymentWrites: string[] }).deploymentWrites);
     await page.screenshot({ path: info.outputPath("before.png"), animations: "disabled" });
     await changed("first");
-    const notice = page.getByRole("status").filter({ hasText: "Upload paused because the remote file changed" });
+    const title = "Upload paused because the remote file changed";
+    const notice = page.locator("[data-status-news]").filter({ hasText: title });
     await expect(notice.getByRole("button", { name: "Compare", exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("after-1.png"), animations: "disabled" });
-    await notice.getByRole("button", { name: "Skip", exact: true }).click();
+    await runFromNews(page, title, "Skip");
     await expect(notice).toHaveCount(0);
     expect(await writes()).toEqual([]);
+    // What arrives while the Notifications window is open is told there only.
+    await page.evaluate(async () => {
+      const contributions = "/src/workbench/contributions.ts";
+      (await import(/* @vite-ignore */ contributions)).toolWindowService().hide("notifications");
+    });
     await changed("second");
-    await notice.getByRole("button", { name: "Overwrite Remote", exact: true }).press("Enter");
+    await notice.getByRole("button", { name: /^Open: / }).click();
+    const overwrite = page.getByRole("button", { name: "Overwrite Remote", exact: true });
+    await expect(overwrite).toBeVisible();
+    expect(await writes()).toEqual([]);
+    await overwrite.press("Enter");
     await expect.poll(writes).toEqual(["second"]);
     await page.screenshot({ path: info.outputPath("after-2.png"), animations: "disabled" });
   });

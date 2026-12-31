@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { Button, Icon, IconButton, showContextMenu, T, type MenuItem } from "@/ui";
-import { editorService, maybeAgentsService, type EndpointEntry } from "@/workbench/contributions";
+import { editorService, maybeAgentsService, opensInSource, type EndpointEntry } from "@/workbench/contributions";
 import { useEndpoints } from "../../endpointsWindow/store";
 import { effectiveEnvironment, ensureEnvironmentsLoaded, useHttpClient } from "../../store";
 import { resultContext, staleContext, stepContext, tellFrom } from "../claude";
@@ -558,7 +558,7 @@ export function HttpEditor({ path, tabId, children }: { path: string; tabId: str
   const live = useHttpDoc(path);
   const asked = useAskedView((s) => s.byPath[path]);
   const problem = live && formProblem(live.file);
-  const [view, setView] = useState<View>(() => openingView(path));
+  const [view, setView] = useState<View>(() => (opensInSource(path) ? "source" : openingView(path)));
   const ready = live !== null;
   // Text the form can't read is shown as it is, and stays so while someone puts it right.
   const wanted = problem ? "source" : ready && asked ? asked : view;

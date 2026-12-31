@@ -560,6 +560,8 @@ export interface TextEditorWrapperContribution {
   /** Hook: true while the wrapper hides the source editor of `tabId` (a preview-only layout), which drops its code breadcrumbs. */
   useSourceHidden?: (tabId: string) => boolean;
   findBarInSource?: boolean;
+  /** Shows the text of `path` in place of a view of its own, in its open tab or once it opens (see `showTextSource`). */
+  showSource?(path: string): void;
   /** Called after the user explicitly chooses this wrapper via "Open With" and its tab is open/focused. */
   onSelected?(path: string): void;
 }
@@ -669,6 +671,22 @@ export function textEditorWrapperFor(
   }
   return defaultTextEditorWrapperFor(wrappers, path, virtual);
 }
+
+/** Before opening `path` for something drawn only in its text: a wrapper with a view of its own shows the text. */
+export function showTextSource(path: string): void {
+  textEditorWrapperFor(useTextEditorWrappers.getState().wrappers, path)?.showSource?.(path);
+}
+
+const sourceReasons = new Set<(path: string) => boolean>();
+
+/** Files with something to look at that is drawn only in their text (an agent's changes waiting for review). */
+export function registerSourceReason(waits: (path: string) => boolean): () => void {
+  sourceReasons.add(waits);
+  return () => void sourceReasons.delete(waits);
+}
+
+/** Whether a wrapper with a view of its own opens `path` in its text, whatever view it was left in. */
+export const opensInSource = (path: string): boolean => [...sourceReasons].some((waits) => waits(path));
 
 /**
  * Panels at the right edge of every editor group (a plugin's minimap). Each group mounts one

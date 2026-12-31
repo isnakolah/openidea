@@ -745,6 +745,9 @@ for (const [name, path] of [
         registerEditorBanner({ id: "test.banner", useBanner: () => ({ text: "A banner over the file" }) });
       });
     }
+    // A request file opens as a form; its text, and the bar over it, are in Source.
+    const api = page.locator("[data-api-flow]");
+    if (path.endsWith(".http")) await api.getByRole("radio", { name: "Source" }).click();
     await expect(page.locator(".cm-content").first()).toBeVisible();
     await caretAt(page, 100, "center");
     const marked = path.endsWith(".http") ? "value_49 " : "value_98 ";
@@ -784,7 +787,11 @@ for (const [name, path] of [
     expect(boxes.overlaps).toBe(false);
     expect(boxes.first).toBe(true);
     expect(boxes.scroller).toBeGreaterThanOrEqual(boxes.panelsBottom - 1);
-    if (path.endsWith(".http")) expect(await page.locator(".cm-panels-top > *").count()).toBeGreaterThan(1);
+    if (path.endsWith(".http")) {
+      // The file's own bar is the head of its page, over the editor.
+      const head = (await api.getByRole("radiogroup", { name: "View" }).boundingBox())!;
+      expect(head.y + head.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+    }
     if (stacked) {
       const box = async (locator: Locator) => {
         await expect(locator).toBeVisible();
@@ -812,6 +819,38 @@ for (const [name, path] of [
     await expect.poll(() => lineTop(page, marked)).toBe(open);
   });
 }
+
+test("a request file is shown in Source at its waiting change, also when its form is open", async ({
+  workbench: page,
+}) => {
+  await stubDesktop(page);
+  const requests = Array.from({ length: 100 }, (_, i) => `GET http://localhost/value_${i}\n###`).join("\n");
+  await queueFiles(page, {
+    "/dev/acme-api/a.txt": { text: `${lines.join("\n")}\n`, hunks: [valueHunk(3)] },
+    "/dev/acme-api/b.http": { text: `${requests}\n`, hunks: [changed(120, "GET http://localhost/old_60")] },
+  });
+  const current = page.locator(".cm-content > .cm-line.cm-openidea-reviewCurrent");
+  await expect(current).toHaveText("const value_3 = 3;");
+  const next = () => bar(page).getByRole("button", { name: "Next File with Agent Changes" }).click();
+  const api = page.locator("[data-api-flow]");
+  await next();
+  await expect(api.getByRole("radio", { name: "Source" })).toBeChecked();
+  await expect(bar(page)).toBeVisible();
+  await expect(current).toContainText("/value_60");
+  await expect(current).toBeInViewport();
+
+  await next();
+  await expect(current).toHaveText("const value_3 = 3;");
+  await next();
+  await api.getByRole("radio", { name: "Form" }).click();
+  await expect(bar(page)).toBeHidden();
+  await run(page, "agents.review.nextFile");
+  await expect(current).toHaveText("const value_3 = 3;");
+  await next();
+  await expect(api.getByRole("radio", { name: "Source" })).toBeChecked();
+  await expect(bar(page)).toBeVisible();
+  await expect(current).toContainText("/value_60");
+});
 
 async function editorWidth(page: Page, width: number) {
   const editor = page.locator(".cm-editor");
@@ -1080,9 +1119,12 @@ test("the change shortcuts work wherever the focus is, but in a terminal they ar
       await page.evaluate(async () => {
         const store = "/src/features/agents/storeState.ts";
         const { useAgents } = await import(/* @vite-ignore */ store);
-        useAgents.setState({ loaded: true, sessionLocation: "toolWindow" });
+        useAgents.setState({ loaded: true });
       });
-      await page.getByRole("button", { name: "New Task" }).first().click();
+      await page
+        .getByRole("group", { name: "Agents", exact: true })
+        .getByRole("button", { name: "New", exact: true })
+        .click();
       await page.locator("[data-agent-composer] .cm-content").first().click();
     },
   };

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { chooseMarkdownView, expect, test } from "./fixtures";
 
 test("built-in Select All skips inactive Markdown previews", async ({ workbench: page }) => {
   const preview = page.getByRole("document", { name: "Markdown preview" });
@@ -18,7 +18,7 @@ test("built-in Select All skips inactive Markdown previews", async ({ workbench:
       },
       { name, label },
     );
-    await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+    await chooseMarkdownView(page, "Preview Only");
     await expect(preview.getByRole("heading", { name: label, exact: true })).toBeVisible();
   }
 

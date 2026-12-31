@@ -6,12 +6,13 @@ import type { HttpStepResult } from "@/platform/ipc";
 import {
   provideAgentsService,
   provideEditorService,
+  registerSourceReason,
   useWebRunConfigs,
   type AgentsService,
 } from "@/workbench/contributions";
 import { useAsked } from "../claude";
 import { undoHttp } from "../httpDoc";
-import { useAskedView, useFlowStep } from "../open";
+import { askView, useAskedView, useFlowStep } from "../open";
 import { useRuns } from "../runs";
 import { endpoint, fakeBackend, openProject, apiFile } from "../testProject";
 import { keepView } from "../view";
@@ -129,6 +130,29 @@ describe("opening a file", () => {
   it("opens in the view it was asked for", async () => {
     useAskedView.setState({ byPath: { [PATH]: "source" } });
     open();
+    await waitFor(() => expect(view()).toBe("source"));
+    expect(useAskedView.getState().byPath[PATH]).toBeUndefined();
+  });
+  it("opens in Source while something waits in its text, and keeps the view it was left in", () => {
+    keepView(PATH, "form");
+    const off = registerSourceReason((path) => path === PATH);
+    try {
+      const first = open();
+      expect(view()).toBe("source");
+      first.unmount();
+      const other = open(FLOW, "/p/http/flows/other.http");
+      expect(view()).toBe("form");
+      other.unmount();
+    } finally {
+      off();
+    }
+    open();
+    expect(view()).toBe("form");
+  });
+  it("goes from the form to Source in an open tab when asked", async () => {
+    open();
+    expect(view()).toBe("form");
+    act(() => askView(PATH, "source"));
     await waitFor(() => expect(view()).toBe("source"));
     expect(useAskedView.getState().byPath[PATH]).toBeUndefined();
   });

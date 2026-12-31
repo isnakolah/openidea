@@ -7,7 +7,7 @@ import { EditorSelection, type EditorState, type StateEffect } from "@codemirror
 import { EditorView } from "@codemirror/view";
 import { activeEditor } from "@/editor/api";
 import { NAVIGATE_EVENT } from "@/editor/core/model/navHistory";
-import { editorService, notifications } from "@/workbench/contributions";
+import { editorService, notifications, showTextSource } from "@/workbench/contributions";
 import { hunkAtCaret, reviewField, reviewHunks, type ReviewHunk } from "./hunks";
 import { queueFiles, queuePath, useReview } from "./store";
 import { watchUser, type Watch } from "./userActed";
@@ -85,6 +85,8 @@ async function openAt(path: string, end: End) {
   forget();
   const request = { path, end, watch: watchUser(path), expiry: setTimeout(forget, 5000) };
   arriving = request;
+  // The changes and their bar are drawn in the text, which a request file's form hides.
+  showTextSource(path);
   try {
     await editorService().openFile(path, { focus: true });
   } catch (e) {

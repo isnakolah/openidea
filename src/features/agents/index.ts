@@ -34,6 +34,7 @@ import {
   registerRunningAgentTasksProvider,
   registerSessionHeaderItem,
   registerStatusItem,
+  registerSourceReason,
   registerTitleItem,
   registerToolWindow,
   toolWindowService,
@@ -87,6 +88,7 @@ import { registerSelectionButton } from "./selectionButton";
 import { registerReviewActions } from "./review/actions";
 import { reviewExtension } from "./review/editor";
 import { ReviewStatus } from "./review/ReviewStatus";
+import { queuedFile } from "./review/store";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -617,6 +619,8 @@ export function activate(): () => void {
     registerSelectionButton(),
     registerEditorContribution({ id: "agents.review", extensions: reviewExtension }),
     registerReviewActions(),
+    // The phone has no review (see `reviewExtension`).
+    registerSourceReason((path) => !!queuedFile(path)?.hunks && useFormFactor.getState().formFactor !== "phone"),
     registerMenuGroup({
       id: "agents.send",
       menus: ["editor", "editorTab", "projectView"],

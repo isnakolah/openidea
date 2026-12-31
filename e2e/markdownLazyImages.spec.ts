@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ipcCalls, stubDesktop, test } from "./fixtures";
+import { chooseMarkdownView, expect, ipcCalls, stubDesktop, test } from "./fixtures";
 
 const DIR = "/dev/acme-api";
 const IMAGES = 60;
@@ -28,7 +28,7 @@ async function openDocument(page: Page, source: string, mode: "Preview Only" | "
     },
     { path: `${DIR}/images.md`, source },
   );
-  await page.getByRole("button", { name: mode, exact: true }).click();
+  await chooseMarkdownView(page, mode);
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await expect(preview).toHaveAttribute("aria-busy", "false");
   // Blocks take the width of a new mode a moment after the switch.
