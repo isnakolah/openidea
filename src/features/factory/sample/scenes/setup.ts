@@ -5,6 +5,7 @@ import { at, member } from "../people";
 import type { useNewProject as useNewProjectType } from "../../setup/newProject";
 import type { Scene, Scenes } from "../current";
 import { offer, OLDER_ONLY } from "../models";
+import { drawn } from "../press";
 import { fromIdea, IDEA } from "../setup";
 import { card, columns, landed, leadChange, message, tableForTwo } from "../table";
 import { holdDecision, task50 } from "../task-others";
@@ -187,6 +188,8 @@ function starting(request: Record<string, string>, light = false, then: () => Pr
       leaveProject();
       useGenerators.setState({ list: templates, error: null, preset: true });
       await executeAction("file.newProject", request);
+      // The form is loaded on first use, and forgets the place when it is mounted twice, as in development.
+      await drawn(() => document.querySelector("[data-form]"));
       setPlace({ location: "/Users/noor/projects" });
       await then();
     },
