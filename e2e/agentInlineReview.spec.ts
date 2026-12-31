@@ -820,6 +820,38 @@ for (const [name, path] of [
   });
 }
 
+test("a request file is shown in Source at its waiting change, also when its form is open", async ({
+  workbench: page,
+}) => {
+  await stubDesktop(page);
+  const requests = Array.from({ length: 100 }, (_, i) => `GET http://localhost/value_${i}\n###`).join("\n");
+  await queueFiles(page, {
+    "/dev/acme-api/a.txt": { text: `${lines.join("\n")}\n`, hunks: [valueHunk(3)] },
+    "/dev/acme-api/b.http": { text: `${requests}\n`, hunks: [changed(120, "GET http://localhost/old_60")] },
+  });
+  const current = page.locator(".cm-content > .cm-line.cm-openidea-reviewCurrent");
+  await expect(current).toHaveText("const value_3 = 3;");
+  const next = () => bar(page).getByRole("button", { name: "Next File with Agent Changes" }).click();
+  const api = page.locator("[data-api-flow]");
+  await next();
+  await expect(api.getByRole("radio", { name: "Source" })).toBeChecked();
+  await expect(bar(page)).toBeVisible();
+  await expect(current).toContainText("/value_60");
+  await expect(current).toBeInViewport();
+
+  await next();
+  await expect(current).toHaveText("const value_3 = 3;");
+  await next();
+  await api.getByRole("radio", { name: "Form" }).click();
+  await expect(bar(page)).toBeHidden();
+  await run(page, "agents.review.nextFile");
+  await expect(current).toHaveText("const value_3 = 3;");
+  await next();
+  await expect(api.getByRole("radio", { name: "Source" })).toBeChecked();
+  await expect(bar(page)).toBeVisible();
+  await expect(current).toContainText("/value_60");
+});
+
 async function editorWidth(page: Page, width: number) {
   const editor = page.locator(".cm-editor");
   const viewport = page.viewportSize()!;

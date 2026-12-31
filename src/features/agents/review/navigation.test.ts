@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentReviewFile, AgentReviewHunks, LineHunk } from "@/bindings";
 import { useEditorRegistry } from "@/editor/api";
+import { registerTextEditorWrapper } from "@/workbench/contributions";
 import { reviewExtension } from "./editor";
 import { reviewField, reviewHunks } from "./hunks";
 import { keepInEditor } from "./keep";
@@ -145,6 +146,21 @@ describe("moving between the changes", () => {
     await goToChange(-1);
     await vi.advanceTimersByTimeAsync(400);
     expect(caret(view)).toBe("7:4");
+  });
+
+  it("asks for the text of a file that opens in a view of its own, before opening it", async () => {
+    const steps: string[] = [];
+    const off = registerTextEditorWrapper({
+      id: "test.form",
+      matches: (path) => path.endsWith(".http"),
+      component: () => null,
+      showSource: (path) => void steps.push(`source ${path}`),
+    });
+    await open(file("/p/a.ts"), file("/p/b.http"));
+    workbench.openFile.mockImplementation(async (path) => void steps.push(`open ${path}`));
+    await goToFile(1);
+    off();
+    expect(steps).toEqual(["source /p/b.http", "open /p/b.http"]);
   });
 
   it("switches files without touching the hunks of the one left", async () => {

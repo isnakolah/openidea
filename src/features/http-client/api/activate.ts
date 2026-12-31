@@ -34,6 +34,7 @@ import {
 } from "./outside";
 import {
   AGENT_KIND,
+  askView,
   EVERYONE_KIND,
   openAgentRequests,
   openProfiles,
@@ -156,6 +157,7 @@ export function activateApi(): () => void {
       component: withEndpoints(() => import("./ui/HttpEditor").then((m) => m.HttpEditor)),
       useSourceHidden: useFormShown,
       findBarInSource: true,
+      showSource: (path) => askView(path, "source"),
     }),
     registerEditorKind({
       kind: AGENT_KIND,
