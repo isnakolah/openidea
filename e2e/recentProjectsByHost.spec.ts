@@ -95,7 +95,7 @@ test("keeps local and remote projects flat in all recent-project lists without r
   );
   const projectRows = projectPopup.getByRole("option").filter({ hasText: "/git/" });
   await expect(projectRows).toHaveCount(7);
-  await expect(projectRows.locator("[data-remote-badge]")).toHaveCount(4);
+  await expect(projectRows.locator("[data-remote-badge]")).toHaveCount(3);
   const rowMetrics = await projectRows.evaluateAll((rows) =>
     rows.map((el) => ({
       x: el.firstElementChild!.getBoundingClientRect().x,
@@ -170,7 +170,7 @@ test("keeps local and remote projects flat in all recent-project lists without r
   };
   await expect(recentDialog.getByRole("option")).toHaveCount(6);
   await expect(recentDialog.locator("[aria-expanded]")).toHaveCount(0);
-  await expect(recentDialog.locator("[data-remote-badge]")).toHaveCount(4);
+  await expect(recentDialog.locator("[data-remote-badge]")).toHaveCount(3);
   await assertNoVerticalOverlap();
   await recentDialog.getByRole("textbox", { name: "Search recent projects" }).fill("openidea_all");
   await assertNoVerticalOverlap();
@@ -189,7 +189,7 @@ test("keeps local and remote projects flat in all recent-project lists without r
   const welcomeRows = welcomeList.getByRole("option");
   await expect(welcomeRows).toHaveCount(7);
   await expect(welcomeList.locator("[aria-expanded]")).toHaveCount(0);
-  await expect(welcomeList.locator("[data-remote-badge]")).toHaveCount(4);
+  await expect(welcomeList.locator("[data-remote-badge]")).toHaveCount(3);
   await expect(welcomeRows.nth(0)).toContainText("dev@devbox.coder:22:/home/coder/git/openidea_all");
   await expect(welcomeRows.nth(1)).toContainText("dev-mbp1.local:/Users/dev/git/gocommon");
   await expect(welcomeRows.nth(2)).toContainText("~/git/gocommon");

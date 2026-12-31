@@ -10,15 +10,15 @@ import {
   dismissBalloon,
   markAllNotificationsRead,
   removeNotification,
+  setBalloonListOpen,
   suppressKey,
   suppressKeyInProject,
   useNotifications,
+  visibleBalloons,
   type IdeNotification,
 } from "./notificationStore";
 import { useEffectiveVisible, useToolWindows } from "./toolwindows/visible";
 import styles from "./Notifications.module.css";
-
-const MAX_BALLOONS = 3;
 
 function timeLabel(t: number) {
   const d = new Date(t);
@@ -153,10 +153,11 @@ function useBalloonInsets(active: boolean): { right: number; bottom: number } | 
 export function Balloons() {
   const items = useNotifications((s) => s.items);
   const listOpen = useListVisible();
-  const balloons = items
-    .filter((n) => n.balloon && (!listOpen || !n.logged))
-    .slice(0, MAX_BALLOONS)
-    .reverse();
+  useEffect(() => {
+    setBalloonListOpen(listOpen);
+    return () => setBalloonListOpen(false, false);
+  }, [listOpen]);
+  const balloons = visibleBalloons(items, listOpen).reverse();
   const insets = useBalloonInsets(balloons.length > 0);
   if (!balloons.length) return null;
   return (

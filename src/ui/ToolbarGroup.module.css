@@ -54,8 +54,13 @@
   transition: opacity var(--dur-fast) var(--ease);
 }
 /* The lines beside a highlighted part step back. */
-.divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])),
-:is(button:hover, button[aria-expanded="true"], *:has(> button:hover)) + .divider {
+.divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])) {
+  opacity: 0;
+}
+:is(button:hover, button[aria-expanded="true"]) + .divider {
+  opacity: 0;
+}
+*:has(> button:hover) + .divider {
   opacity: 0;
 }
 /* Compact: the whole name opens its list, so names carry no arrow. */

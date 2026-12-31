@@ -1,4 +1,5 @@
 /** Conversations in the Agents window, beside the files: the list, the chat and what it opens. */
+// MERGE-DESIGN(M11-A1): upstream's chat tabs in the Agents tool window (#15378) and their tests are left out.
 import { expect, test, type Page } from "@playwright/test";
 import { agentList } from "./fixtures";
 

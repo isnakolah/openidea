@@ -3,7 +3,7 @@
  * PR & Resources popovers, the context used and the turn's time, and terminal shortcut. Keeps
  * environment metadata out of the composer.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { AgentEntry, AgentTask, Branch } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
@@ -241,6 +241,7 @@ export function SessionHeader({
   onOpenUsageFacet,
   onFocusComposer,
   onOpenMemory,
+  selectionAction,
 }: {
   task: AgentTask;
   entries: readonly AgentEntry[] | null;
@@ -253,6 +254,8 @@ export function SessionHeader({
   onFocusComposer: () => void;
   /** Opens the session's memory picker below the meter's button. */
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
+  /** A control for the transcript's selection, on touch screens. */
+  selectionAction?: ReactNode;
 }) {
   const tx = useTx();
   const { showWorkTime } = useAgentSettings();
@@ -411,6 +414,7 @@ export function SessionHeader({
         </div>
 
         <div className={styles.sessionHeaderRight}>
+          {selectionAction}
           {task.swarm?.member === "coordinator" && (
             <IconButton
               size="small"

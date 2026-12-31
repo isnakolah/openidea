@@ -278,6 +278,7 @@ impl ProjectSession<'_> {
         initialize(
             params,
             "OpenIDEA",
+            self.registry.tool_changes().is_some(),
             format!(
                 "Built-in OpenIDEA tools for {about}: they see the files as the IDE has them and, \
                  for a project open in a window, its editors.{without_project}{PROJECT_PATH_GUIDANCE}{places}\
@@ -388,7 +389,7 @@ fn private_request(
     cancel: CancellationToken,
 ) -> Result<Value, RpcError> {
     match method {
-        "initialize" => Ok(initialize(&params, tools.name(), String::new())),
+        "initialize" => Ok(initialize(&params, tools.name(), false, String::new())),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tools.tools().iter().map(|t| tool_json(t, false)).collect::<Vec<_>>() })),
         "tools/call" => {
@@ -409,12 +410,12 @@ fn private_request(
     }
 }
 
-fn initialize(params: &Value, name: &str, instructions: String) -> Value {
+fn initialize(params: &Value, name: &str, list_changed: bool, instructions: String) -> Value {
     let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(LATEST);
     let version = if SUPPORTED.contains(&asked) { asked } else { LATEST };
     json!({
         "protocolVersion": version,
-        "capabilities": { "tools": { "listChanged": false } },
+        "capabilities": { "tools": { "listChanged": list_changed } },
         "serverInfo": { "name": name, "version": env!("CARGO_PKG_VERSION") },
         "instructions": instructions,
     })

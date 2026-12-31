@@ -1,6 +1,6 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-30` merges `l0ng-ai/openidea` main (99fed33709, 612 commits since 3adce6769a) into
+Branch `sync/upstream-2026-12-31` merges `l0ng-ai/openidea` main (9c416704d1, 668 commits since 99fed33709) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
@@ -9,7 +9,10 @@ settle the case.
 
 ## Open
 
-None.
+- **M11-A1 Chat tabs in the Agents window:** upstream (#15378) keeps every open conversation as a tab in its Agents tool window, draggable to and from the editor. It is built on upstream's `sessionLocation` and its own tool window, which we removed, so it is left out (our window shows one conversation under the list); `e2e/agentsDock.spec.ts` keeps our tests. Should open conversations become tabs, in a design of ours?
+- **M11-A2 Files-to-review count:** upstream's status-bar item "N files to review" (#15384) is registered; it shows only while Review Edits in the editor has pending files and leads to the next one. Our "the top acts, the bottom tells" moved agent status out of the bottom bar. Keep it there, move it, or drop it?
+- **M11-A3 Keep / Rollback per file in Changes:** upstream's Rollback… and Keep on each file header of a local task's combined diff, a Kept check in the tree, and folding of kept files (#15187) are wired into our Changes tab. Its warning when a rollback would discard another task's edits also guards the Shelf. Keep the per-file buttons?
+- **M11-W1 New project on an SSH host:** upstream's "Create in:" choice (#14681: this computer, WSL, each SSH configuration) is ported into our `TemplatePane` as a row above Name, in the New Project window only. Keep it there, or move creating on a host under our Remote › SSH kind?
 
 ---
 
@@ -66,6 +69,18 @@ None.
 - **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
+
+### Eleventh sync (668 upstream commits, through 9c416704d1)
+
+- **Build:** upstream's Maven-beside-Gradle build, Maven offline mode and Maven goals before/after Build sit on our build orders; a worktree build clears nothing the window reported, and the goals and the workspace Maven build run only for the project's own folder.
+- **Java launch and debug:** our worktree scope runs first; otherwise upstream's linked-workspace model. Upstream's `add_vm_options` rename and Unmute Breakpoints on Session Finish (a checkout switch still leaves sessions running).
+- **Run:** upstream's one Stop per run also covers our runs without a tab here; Show Running List, Recent Tests, output filters, Show as JSON and same-named-configuration suffixes, with our places and meaning colours.
+- **Agents:** `storeOrganize.ts` and `mcp/BackgroundStatus.tsx` stay deleted; upstream's composer resize, touch code-block buttons, Quote Selection on touch, screen-reader fix of the network-retry card and `store.ts` fixes are in; its file-summary strip stays out (AD1). A finished-turn popup is no longer closed by a status update while it is prepared, and the Agents window's not-imported scan always covers this project.
+- **Remote and Welcome:** our `connectHandoff.ts` (no Connect window) with upstream's `~/.ssh/config` hosts; `ProjectsPage.tsx` stays deleted, upstream's Welcome changes moved to `ProjectPopup` and `projectMenu.tsx`.
+- **Workbench:** upstream's two-way tool-window resize with our minimum widths; notification overflow drops only while a balloon stack shows, so the status-bar news queue keeps its items.
+- **Editor:** `KEPT_VIEWS` stays 3 (ours, for memory); upstream's tests use the constant. Upstream's `LogPane` left the `@/ui` barrel; importers use `@/ui/LogPane`.
+- **Styles:** selector lists that mixed `:has()` with other selectors are split into separate rules (upstream's `hasSelector` test).
+- **Catalogs and capture:** stale entries removed, "New Group" added; eleven files with new popups listed in `capture/left-out.json`.
 
 ### Tenth sync (612 upstream commits, through 99fed33709; and dogfood's commits since 3adce6769a)
 

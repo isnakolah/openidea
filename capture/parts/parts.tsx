@@ -20,7 +20,6 @@ import {
   Input,
   Kbd,
   List,
-  LogPane,
   Menu,
   Mnemonic,
   NumberedChoices,
@@ -48,6 +47,7 @@ import {
   Tree,
   type StatusKind,
 } from "@/ui";
+import { LogPane } from "@/ui/LogPane";
 import { partFrames, type PartFrame, type PartId } from "./list";
 
 const nothing = () => {};

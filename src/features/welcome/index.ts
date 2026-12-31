@@ -4,12 +4,14 @@ import { onIdeEvent } from "@/platform/ipc";
 import { loadRecent } from "./recent";
 import { lazyComponent } from "@/ui";
 import {
+  provideProjectMenu,
   provideProjectPopup,
   provideWelcomeTools,
   provideWelcomeView,
   registerOverlay,
   registerRunAnythingProvider,
 } from "@/workbench/contributions";
+import { openProjectMenu } from "./projectMenu";
 import { RecentProjectsPopup, showRecentProjectsPopup } from "./RecentProjectsPopup";
 import { projectsRunAnything } from "./runAnything";
 import { reopenLastProject, trackSession } from "./session";
@@ -24,6 +26,7 @@ export function activate(): () => void {
     provideWelcomeView(WelcomeView),
     provideWelcomeTools(WelcomeTools),
     provideProjectPopup(lazyComponent(() => import("./ProjectPopup").then((m) => m.ProjectPopup), { prefetch: true })),
+    provideProjectMenu(openProjectMenu),
     registerOverlay({ id: "welcome.recentProjects", component: RecentProjectsPopup }),
     registerRunAnythingProvider(projectsRunAnything),
     registerActions([

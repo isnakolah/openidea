@@ -21,6 +21,7 @@ import { tx } from "@/platform/i18n";
 import {
   call,
   commands,
+  IpcError,
   isCancelled,
   nextRequestId,
   type BuildEvent,
@@ -39,8 +40,10 @@ import {
   maybeEditorService,
   notifications,
   notifyBuildCompleted,
+  runBuildStep,
   toolWindowService,
   useWorkPlaces,
+  type BuildStep,
 } from "@/workbench/contributions";
 import { cancelTask, removeTask, upsertTask, useTasks } from "@/workbench/tasks";
 import {
@@ -474,6 +477,7 @@ function beginBuild(
   root: string,
   activate: boolean,
   state: Partial<BuildState> & { request: RequestId; title: string },
+  cancel = () => backend.cancel(state.request),
 ) {
   if (activate || samePath(root, workRoot())) showBuildOf(root);
   const place = placeOf(root);
@@ -488,7 +492,7 @@ function beginBuild(
     message: state.message ?? null,
     fraction: null,
     done: false,
-    cancel: () => backend.cancel(state.request),
+    cancel,
   });
 }
 
@@ -510,13 +514,24 @@ export async function startBuild(
   if (isBuilding(root)) return null;
   const request = nextRequestId();
   const taskTitle = initialTitle?.trim() || TITLES[kind];
-  beginBuild(root, activate, { request, kind, file, cmake, title: taskTitle, message: tx("Preparing build…") });
+  const steps = new AbortController();
+  const cancel = () => {
+    steps.abort();
+    backend.cancel(request);
+  };
+  beginBuild(root, activate, { request, kind, file, cmake, title: taskTitle, message: tx("Preparing build…") }, cancel);
   beginMark(root, true);
   return executeBuild(
     request,
     taskTitle,
     { root, kind, file, userInitiated: activate, counts: file === null ? "whole" : "part" },
     (files, onEvent) => backend.run(kind, file, request, files, onEvent, cmake, placeOf(root)),
+    cancel,
+    // A CMake target is not a build of the project; the goals run in the project's own folder, so not
+    // around a worktree's build.
+    cmake === null && placeOf(root) === null
+      ? (when, onProgress) => runBuildStep({ when, kind, file, signal: steps.signal, onProgress })
+      : undefined,
   );
 }
 
@@ -640,11 +655,12 @@ async function executeBuild(
     counts: "whole" | "part" | null;
   },
   invoke: (previous: string[], onEvent: (e: BuildEvent) => void) => Promise<BuildResult>,
+  cancel: () => void = () => backend.cancel(request),
+  runStep?: (when: BuildStep["when"], onProgress: BuildStep["onProgress"]) => Promise<boolean> | undefined,
 ): Promise<BuildResult | null> {
   const { root } = meta;
   const place = placeOf(root);
   const taskId = taskIdOf(place);
-  const cancel = () => backend.cancel(request);
   const ownsBuild = () => read(root).request === request;
   currentBuilds.set(pathKey(root), request);
   // Tauri delivers a channel message over 8 KiB through an async fetch and holds the later ones back
@@ -685,10 +701,30 @@ async function executeBuild(
     endMark(root, how, read(root).messages, meta.counts === "whole");
   };
 
+  const step = (when: BuildStep["when"]) =>
+    runStep?.(when, (message) => onEvent({ kind: "progress", message, fraction: null }))?.then((ok) => {
+      if (!ok) throw new IpcError({ kind: "cancelled", message: "Build cancelled" });
+    });
+
   let result: BuildResult | null = null;
+  // Files that still have diagnostics if a step ends the build: the next build clears them.
+  let diagnosed = read(root).files;
   try {
-    result = await invoke(read(root).files, onEvent);
+    const before = step("before");
+    if (before) {
+      await before;
+      if (!ownsBuild()) return null;
+    }
+    const clear = diagnosed;
+    diagnosed = [];
+    const built = await invoke(clear, onEvent);
     if (!ownsBuild()) return null;
+    if (built.success) {
+      diagnosed = messageFiles(built.messages);
+      await step("after");
+      if (!ownsBuild()) return null;
+    }
+    result = built;
     flush();
     finished = true;
     const status: BuildStatus = result.success ? "success" : "failed";
@@ -716,6 +752,8 @@ async function executeBuild(
       key: noticeKey(place),
       // A failure stays until it is handled; the status bar shows each error at its place.
       sticky: result.success ? false : undefined,
+      // The result of a build the user started: nothing to turn off. A muted one stays muted.
+      suppressGroupAction: !meta.userInitiated,
       actions: offerOutput ? [{ label: "Show Build", run: () => openBuildWindow(root) }] : undefined,
       problems: result.success ? undefined : buildProblems(result.messages),
     });
@@ -738,7 +776,7 @@ async function executeBuild(
     flush();
     finished = true;
     if (isCancelled(e)) {
-      write(root, { status: "cancelled", files: [], message: null, share: null, endedMs: Date.now() });
+      write(root, { status: "cancelled", files: diagnosed, message: null, share: null, endedMs: Date.now() });
       end("cancelled");
     } else {
       const recovery = goSdkRecovery(e);
@@ -746,7 +784,7 @@ async function executeBuild(
       const s = read(root);
       write(root, {
         status: "failed",
-        files: [],
+        files: diagnosed,
         message: null,
         share: null,
         endedMs: Date.now(),

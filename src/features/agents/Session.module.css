@@ -855,6 +855,9 @@
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
 }
+:global(:root[data-touch]) .findBar {
+  --size-icon-button-small: var(--phone-hit, 44px);
+}
 .findField {
   flex: 1;
   min-width: 0;
@@ -1023,6 +1026,33 @@
 /* The block of a reply still arriving may be cut short: nothing to run yet. */
 .markdown[data-streaming] > .codeBlock:last-child > .codeRun {
   display: none;
+}
+:global(:root[data-touch]) {
+  .codeCopy,
+  .codeRun {
+    opacity: 1;
+  }
+  /* Keep the button outside the horizontally scrolling code. */
+  .codeBlock:has(> .codeCopy) {
+    display: flex;
+    align-items: flex-start;
+    background: var(--md-code-bg);
+    border-radius: var(--radius-small);
+  }
+  .codeBlock:has(> .codeCopy) > :global(pre) {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    background: transparent;
+  }
+  .codeBlock > .codeCopy,
+  .codeBlock > .codeRun {
+    position: static;
+    flex: none;
+    width: var(--phone-hit, 44px);
+    height: var(--phone-hit, 44px);
+    background: transparent;
+  }
 }
 .codeCopy[data-copied] {
   color: var(--success);

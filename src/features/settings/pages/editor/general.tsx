@@ -642,6 +642,7 @@ const FOLDING = editorPage({
         { t: "check", key: `${P}.folding.fileHeader`, label: "File header" },
         { t: "check", key: `${P}.folding.imports`, label: "Imports" },
         { t: "check", key: `${P}.folding.docComments`, label: "Documentation comments" },
+        { t: "check", key: `${P}.folding.methodBodies`, label: "Method bodies" },
         { t: "check", key: `${P}.folding.goShortBlocks`, label: "Short Go error guards and case clauses" },
       ],
     },
@@ -1326,6 +1327,14 @@ const INLAY_HINTS = editorPage({
               t: "check",
               key: `${P}.inlay.codeVisionInheritors`,
               label: "Inheritors",
+              children: [
+                {
+                  t: "select",
+                  key: `${P}.inlay.codeVisionInheritorsPosition`,
+                  label: "Position",
+                  options: CODE_VISION_POSITIONS,
+                },
+              ],
             },
             {
               t: "check",

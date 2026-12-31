@@ -2,16 +2,11 @@ import { ContributedToolbar } from "./ContributedToolbar";
 import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useActions } from "@/platform/actions";
+import { useTx } from "@/platform/i18n";
 import { isWebMode } from "@/platform/webBridge";
 import { shortcutLabel, useKeymap } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
-import {
-  openingDisplayName,
-  openingDisplayPath,
-  parseRemoteLocation,
-  remoteLocation,
-  useRemote,
-} from "@/platform/remote";
+import { openingDisplayName, openingDisplayPath, remoteLocation, useRemote } from "@/platform/remote";
 import {
   BarButton,
   Icon,
@@ -53,7 +48,7 @@ import {
 import { WindowControls } from "./WindowControls";
 import { captionButtons } from "./windowButtons";
 import { usePlatform } from "@/platform/platformInfo";
-import { ProjectAvatar, RemoteProjectCorner } from "./ProjectBadge";
+import { badgedRemote, ProjectAvatar, RemoteProjectCorner } from "./ProjectBadge";
 import { keymapItems, themeItems, themePreview, type ThemePreview, VIEW_MODE_ITEMS } from "./quickSwitch";
 import { useContributedThemes } from "@/platform/themes";
 import { currentThemeChoice, useThemeOverride } from "./theme";
@@ -66,7 +61,6 @@ import { useToolbarCenter } from "./toolbarCenter";
 import { useProjectGradientAnchor } from "./projectGradient";
 import { useToolbarLabelWidth } from "./toolbarLabelWidth";
 import { useGitEnabled } from "@/platform/gitEnabled";
-import { useTx } from "@/platform/i18n";
 import { useWorktreeOf } from "./worktreeOf";
 import { isBusy, useBackgroundWork } from "./backgroundWork";
 
@@ -104,7 +98,7 @@ export function ProjectButton({ flat = false }: { flat?: boolean }) {
   const remoteTarget = useRemote((s) => s.session?.target ?? null);
   const location =
     openingPath ?? (remoteTarget && projectRoot ? remoteLocation(remoteTarget, projectRoot) : projectRoot);
-  const remote = location ? parseRemoteLocation(location) : null;
+  const remote = location ? badgedRemote(location) : null;
   const root = openingPath ?? projectRoot;
   const tx = useTx();
   // A linked worktree is still its repository's project: its name; the branch says which worktree.
@@ -127,6 +121,7 @@ export function ProjectButton({ flat = false }: { flat?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const actions = useActions((s) => s.actions);
   const Popup = useWorkbenchSlots((s) => s.projectPopup);
+  const projectMenu = useWorkbenchSlots((s) => s.projectMenu);
   const items = useMemo<MenuItem[]>(() => {
     const list: MenuItem[] = [];
     if (actions.has("file.newProject")) list.push({ kind: "action", action: "file.newProject", label: "New Project…" });
@@ -153,6 +148,11 @@ export function ProjectButton({ flat = false }: { flat?: boolean }) {
         aria-haspopup={Popup ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
+        onContextMenu={(e) => {
+          if (!location || !projectMenu) return;
+          e.preventDefault();
+          showContextMenu(e, projectMenu({ path: location, name: label }));
+        }}
       >
         <span
           className={clsx(styles.avatar, remote && styles.avatarRemote)}
@@ -173,7 +173,7 @@ export function ProjectButton({ flat = false }: { flat?: boolean }) {
       {Popup ? (
         open && <Slot component={Popup} anchor={ref} onClose={() => setOpen(false)} />
       ) : (
-        <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label="Project" />
+        <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label={tx("Project")} />
       )}
     </>
   );
@@ -183,6 +183,7 @@ const VCS_FALLBACK_ACTIONS = ["vcs.createRepository", "vcs.clone", "vcs.localHis
 
 /** "Version Control ▾" shown while no VCS widget is contributed (project without a repository). */
 export function VcsFallback({ flat = false }: { flat?: boolean }) {
+  const tx = useTx();
   const gitOn = useGitEnabled();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -208,7 +209,7 @@ export function VcsFallback({ flat = false }: { flat?: boolean }) {
         </span>
         <Icon name="chevron-down" size={flat ? 12 : 16} className={clsx(styles.chevron, toolbarGroupChevron)} />
       </BarButton>
-      <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label="Version Control" />
+      <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label={tx("Version Control")} />
     </>
   );
 }
@@ -234,6 +235,7 @@ export function customizeToolbarItems(
     ...entries.map<MenuItem>((id) => ({
       id: `toolbar.${id}`,
       label: widgetTitle(id, items),
+      ...(isActionEntry(id) ? { verbatim: true } : {}),
       checked: !hidden.includes(id),
       run: () => toggle(id),
     })),
@@ -316,6 +318,7 @@ function useToolbar() {
 }
 
 function GearButton({ customize }: { customize: MenuItem[] }) {
+  const tx = useTx();
   const iconSize = useChromeIconSize();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -351,7 +354,7 @@ function GearButton({ customize }: { customize: MenuItem[] }) {
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       />
-      <Menu open={open} onClose={close} anchor={ref} items={items} aria-label="IDE and Project Settings" />
+      <Menu open={open} onClose={close} anchor={ref} items={items} aria-label={tx("IDE and Project Settings")} />
     </>
   );
 }

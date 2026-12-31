@@ -16,7 +16,7 @@ import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowS
 import { create } from "zustand";
 import type { Branch, BranchInfo, FileStatus, Stash, TrackedTip, UnfetchedBranch, VcsKind } from "@/bindings";
 import { onEditorEvent } from "@/editor/api";
-import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
+import { call, commands, isErrorKind, isTauri, onIdeEvent } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
 import { setOtherVcsRoots } from "@/platform/gitEnabled";
 import { samePath, useProject } from "@/platform/project";
@@ -135,7 +135,12 @@ export interface VcsState {
   remoteBusy: string | null;
 }
 
-const NOTHING_ELSEWHERE: Elsewhere = { roots: [], status: [], operations: {}, statusLoaded: false };
+const NOTHING_ELSEWHERE: Elsewhere = {
+  roots: [],
+  status: [],
+  operations: {},
+  statusLoaded: false,
+};
 
 const initial: VcsState = {
   available: false,
@@ -221,7 +226,18 @@ export function currentRepo(): string | null {
 
 /** Commits for a list that draws no graph, read without waiting for a Git Log that is loading. */
 export const logOf = (branch: string, limit: number, range: string | null = null, repo = currentRepo()) =>
-  call(commands.vcsLog(repo, { branch, path: null, author: null, text: null, range, skip: 0, limit, listOnly: true }));
+  call(
+    commands.vcsLog(repo, {
+      branch,
+      path: null,
+      author: null,
+      text: null,
+      range,
+      skip: 0,
+      limit,
+      listOnly: true,
+    }),
+  );
 
 /**
  * Hook: the version control system of `root`, or of the selected repository (the `vcsKind`
@@ -386,7 +402,13 @@ export function selectRepo(root: string): Promise<void> {
   const { repo, place } = useVcs.getState();
   // In a worktree that is shown there is no other repository to work in.
   if (repo === root || place) return Promise.resolve();
-  useVcs.setState({ repo: root, branches: [], branchesLoaded: false, stashes: [], stashesLoaded: false });
+  useVcs.setState({
+    repo: root,
+    branches: [],
+    branchesLoaded: false,
+    stashes: [],
+    stashesLoaded: false,
+  });
   setContext("vcsKind", kindOf(useVcs.getState(), root));
   return refreshNow();
 }
@@ -481,7 +503,16 @@ export function readStatusOf(root: string): Promise<FileStatus[]> {
 export const readShownStatus = async () => ofShownPlace(await readStatus(useVcs.getState().place));
 
 const provisional = (head: string | null): BranchInfo | null =>
-  head ? { head, headCommit: null, operation: null, upstream: null, ahead: 0, behind: 0 } : null;
+  head
+    ? {
+        head,
+        headCommit: null,
+        operation: null,
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+      }
+    : null;
 
 /**
  * Git works in `next` from now on: a worktree, or the project again (`null`). The selection follows
@@ -504,7 +535,14 @@ export function showPlace(next: Pick<WorkPlace, "id" | "root" | "branch" | "repo
   if (next) {
     const top = topOf(next.root, projectRoots);
     const own = projectRoots.find((r) => samePath(r, top));
-    place = { id: next.id, root: next.root, repo: own ?? top, own: own !== undefined, of: null, refused: null };
+    place = {
+      id: next.id,
+      root: next.root,
+      repo: own ?? top,
+      own: own !== undefined,
+      of: null,
+      refused: null,
+    };
     const here = useWorkPlaces.getState().places.find((p) => p.isProject)?.repository?.id;
     // Of one in another repository of the factory the host tells what it is a worktree of.
     const isElsewhere = !!next.repository && next.repository.id !== here;
@@ -555,11 +593,21 @@ export function showPlace(next: Pick<WorkPlace, "id" | "root" | "branch" | "repo
       const top = await call(commands.vcsShowPlace(next?.root ?? null));
       const now = useVcs.getState().place;
       if (!isCurrent() || !now || !top || top === now.repo) return;
-      useVcs.setState({ place: { ...now, repo: top }, repo: top, roots: [top], branchRoot: top });
+      useVcs.setState({
+        place: { ...now, repo: top },
+        repo: top,
+        roots: [top],
+        branchRoot: top,
+      });
     } catch (e) {
       const now = useVcs.getState().place;
       if (isCurrent() && now)
-        useVcs.setState({ place: { ...now, refused: e instanceof Error ? e.message : String(e) } });
+        useVcs.setState({
+          place: {
+            ...now,
+            refused: e instanceof Error ? e.message : String(e),
+          },
+        });
     } finally {
       if (isCurrent()) placeReady = null;
     }
@@ -789,7 +837,12 @@ async function askAgain(): Promise<void> {
   if (!place) return;
   const top = await call(commands.vcsShowPlace(place.root)).catch(() => null);
   if (!top || useVcs.getState().place !== place) return;
-  useVcs.setState({ place: { ...place, repo: top, refused: null }, repo: top, roots: [top], branchRoot: top });
+  useVcs.setState({
+    place: { ...place, repo: top, refused: null },
+    repo: top,
+    roots: [top],
+    branchRoot: top,
+  });
 }
 
 function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Promise<void> {
@@ -1081,7 +1134,9 @@ function refreshStatus(checkRefs: boolean, scopedRepos?: readonly string[]): Pro
       const current = currentRepoRoot();
       useVcs.setState((state) => ({
         ...(current === selectedRepo &&
-          branches && { branches: sameBranches(state.branches, branches) ? state.branches : branches }),
+          branches && {
+            branches: sameBranches(state.branches, branches) ? state.branches : branches,
+          }),
         ...(current === queriedRepo && stashes && { stashes }),
         error: null,
       }));
@@ -1259,26 +1314,80 @@ function outsideUnlessRenamed(
   return pairs ? null : outside;
 }
 
-// Only the editor knows about changes to unregistered symlink targets. Keep them out of
-// Commit and let a real repository status take precedence over this decoration.
-const changedLinks = new Set<string>();
+// Only remember links confirmed by the editor in this project. They are decorations,
+// never Commit entries. While a document is open its buffer owns the result.
+const linkedFiles = new Map<string, { changed: boolean; closed: boolean }>();
+const pendingLinks = new Set<string>();
+let refreshingLinks = false;
 
 function decorateLinks() {
   const propagate = workflowSettings().vcs.showDirtyDirectories;
   const decoration = { color: KIND_COLOR.modified, propagate };
-  setFileDecorations("vcs-linked", new Map(Array.from(changedLinks, (path) => [path, decoration])));
+  const entries = new Map<string, typeof decoration>();
+  for (const [path, link] of linkedFiles) if (link.changed) entries.set(path, decoration);
+  setFileDecorations("vcs-linked", entries);
 }
 
-export function setLinkedFileChanged(path: string, changed: boolean) {
-  if (changedLinks.has(path) === changed) return;
-  if (changed) changedLinks.add(path);
-  else changedLinks.delete(path);
+export function setLinkedFileChanged(path: string, changed: boolean | null) {
+  const previous = linkedFiles.get(path);
+  if (changed === null) linkedFiles.delete(path);
+  else linkedFiles.set(path, { changed, closed: false });
+  if (!!previous?.changed !== !!changed) decorateLinks();
+}
+
+// A close can beat the editor's debounced diff. Read the file on disk, then recheck
+// on focus because a commit in the external repository need not send a VCS event.
+async function refreshClosedLinks(paths: Iterable<string>) {
+  for (const path of paths) if (linkedFiles.get(path)?.closed) pendingLinks.add(path);
+  if (refreshingLinks) return;
+  refreshingLinks = true;
+  try {
+    for (const path of pendingLinks) {
+      pendingLinks.delete(path);
+      // oxlint-disable-next-line no-await-in-loop -- bound external Git work across all closed tabs.
+      await refreshClosedLink(path);
+    }
+  } finally {
+    refreshingLinks = false;
+  }
+}
+
+export async function linkedFileHasHistory(path: string) {
+  const linked = await call(commands.vcsLinkedFileHasHistory(path));
+  if (!linked && linkedFiles.get(path)?.changed) {
+    // The history probe also returns false when it cannot resolve the target.
+    // A missing file is definitive; a temporary access failure is not.
+    try {
+      await call(commands.fsEntryKind(path));
+    } catch (error) {
+      if (!isErrorKind(error, "notFound") && !isErrorKind(error, "invalidInput")) throw error;
+    }
+  }
+  return linked;
+}
+
+async function refreshClosedLink(path: string) {
+  const link = linkedFiles.get(path);
+  if (!link?.closed) return;
+  const current = () => linkedFiles.get(path) === link && link.closed && !pendingLinks.has(path);
+  let changed: boolean;
+  try {
+    const linked = await linkedFileHasHistory(path);
+    if (!current()) return;
+    changed = linked && (await call(commands.vcsLineHunks(path))).length > 0;
+  } catch {
+    // A failed read says nothing about whether the last known change was reverted.
+    return;
+  }
+  if (!current() || link.changed === changed) return;
+  link.changed = changed;
   decorateLinks();
 }
 
 function clearChangedLinks() {
-  if (!changedLinks.size) return;
-  changedLinks.clear();
+  pendingLinks.clear();
+  if (!linkedFiles.size) return;
+  linkedFiles.clear();
   decorateLinks();
 }
 
@@ -1534,7 +1643,10 @@ export async function discoverRoots() {
   void refreshNow();
 }
 
-export const useSvnPanelRefresh = create<{ incomingVersion: number; wcInfoVersion: number }>(() => ({
+export const useSvnPanelRefresh = create<{
+  incomingVersion: number;
+  wcInfoVersion: number;
+}>(() => ({
   incomingVersion: 0,
   wcInfoVersion: 0,
 }));
@@ -1575,7 +1687,12 @@ export function installVcsStore(): () => void {
     pendingPaths.clear();
     pendingRepoRoots.clear();
     clearGitRefCaches();
-    useVcs.setState({ ...initial, available, root, version: useVcs.getState().version + 1 });
+    useVcs.setState({
+      ...initial,
+      available,
+      root,
+      version: useVcs.getState().version + 1,
+    });
     setContext("vcsAvailable", available);
     setContext("vcsKind", "git");
     setContext("vcsAnyGit", true);
@@ -1595,23 +1712,30 @@ export function installVcsStore(): () => void {
     if (useVcs.getState().available) scheduleRepoRefresh(e.root, 200);
     else void discoverRoots();
   });
-  const offFs = onIdeEvent("fsChanged", (e) =>
-    scheduleFilesRefresh([...e.created, ...e.modified, ...e.removed], !!e.ignoreRules?.length, 250),
-  );
+  const offFs = onIdeEvent("fsChanged", (e) => {
+    const paths = [...e.created, ...e.modified, ...e.removed];
+    if (linkedFiles.size && paths.length) void refreshClosedLinks([...linkedFiles.keys()].filter(coveredBy(paths)));
+    scheduleFilesRefresh(paths, !!e.ignoreRules?.length, 250);
+  });
   const saves = new AbortController();
   const offEditor = onEditorEvent((e) => {
     if (e.type === "docSaved") void refreshSaved(e.path, saves.signal);
-    if (e.type === "docClosed") setLinkedFileChanged(e.path, false);
+    if (e.type !== "docOpened" && e.type !== "docClosed") return;
+    const link = linkedFiles.get(e.path);
+    if (!link) return;
+    link.closed = e.type === "docClosed";
+    if (link.closed) void refreshClosedLinks([e.path]);
   });
   const offLinks = onWorkflowSettingsChange((s) => [s.vcs.git.enabled, s.vcs.mappings], clearChangedLinks);
   const offSettings = onWorkflowSettingsChange(
     (s) => s.vcs.showDirtyDirectories,
     (show) => {
-      if (changedLinks.size) decorateLinks();
+      if (linkedFiles.size) decorateLinks();
       if (useVcs.getState().available) setFileDecorations("vcs", statusDecorations([...knownStatus()], show));
     },
   );
   const onWindowFocus = () => {
+    void refreshClosedLinks(linkedFiles.keys());
     const s = useVcs.getState();
     if (s.available && s.unavailableRoots.length > 0) scheduleRefresh(200);
   };

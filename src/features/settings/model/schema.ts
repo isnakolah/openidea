@@ -194,6 +194,7 @@ export interface ValidSettings extends WorkflowSettings {
   toolDownloads: {
     githubMirror: string;
     configuredRegistriesOnly: boolean;
+    preferManagedNode: boolean;
     vueLanguageServerVersion: string;
     autoCheckUpdates: boolean;
     autoDownloadUpdates: boolean;
@@ -339,7 +340,7 @@ export const DEFAULT_SETTINGS: ValidSettings = {
     exclude: ["**/.git", "**/node_modules", "**/target"],
     ignoredNames: [...DEFAULT_IGNORED_NAMES],
     trimTrailingWhitespace: true,
-    ensureFinalNewline: true,
+    ensureFinalNewline: false,
     localHistoryDays: 5,
     localHistoryMaxMb: 512,
     fileTypes: {},
@@ -356,6 +357,7 @@ export const DEFAULT_SETTINGS: ValidSettings = {
   toolDownloads: {
     githubMirror: "",
     configuredRegistriesOnly: false,
+    preferManagedNode: false,
     vueLanguageServerVersion: "",
     autoCheckUpdates: true,
     autoDownloadUpdates: false,
@@ -686,6 +688,7 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
           ? String(obj(root.toolDownloads).githubMirror).trim()
           : "",
       configuredRegistriesOnly: obj(root.toolDownloads).configuredRegistriesOnly === true,
+      preferManagedNode: obj(root.toolDownloads).preferManagedNode === true,
       vueLanguageServerVersion:
         typeof obj(root.toolDownloads).vueLanguageServerVersion === "string"
           ? String(obj(root.toolDownloads).vueLanguageServerVersion).trim()

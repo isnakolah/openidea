@@ -9,11 +9,13 @@ export function Spinner({
   className,
   label = "Loading",
   variant = "ring",
+  decorative = false,
 }: {
   size?: number;
   className?: string;
   label?: string;
   variant?: "ring" | "spokes";
+  decorative?: boolean;
 }) {
   const tx = useGivenTx();
   const ref = useRef<SVGSVGElement>(null);
@@ -28,8 +30,9 @@ export function Spinner({
       width={size}
       height={size}
       viewBox={variant === "spokes" ? "0 0 16 16" : "0 0 24 24"}
-      role="status"
-      aria-label={tx(label)}
+      role={decorative ? undefined : "status"}
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : tx(label)}
     >
       {variant === "spokes" ? (
         Array.from({ length: 8 }, (_, index) => (

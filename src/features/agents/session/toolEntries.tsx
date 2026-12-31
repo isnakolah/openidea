@@ -388,7 +388,7 @@ export function EditCards({
             )}
             <IconButton
               size="small"
-              icon="external-link"
+              icon="diff"
               title="Open Diff"
               onClick={(e) => {
                 e.preventDefault();

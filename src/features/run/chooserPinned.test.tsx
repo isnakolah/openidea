@@ -402,6 +402,7 @@ it("marks a configuration recent when a run or debug session starts", async () =
         rerun: null,
         stop: () => {},
         resume: () => {},
+        show: () => {},
       },
     ],
   });

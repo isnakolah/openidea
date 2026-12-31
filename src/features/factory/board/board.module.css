@@ -213,7 +213,9 @@
   outline-offset: -2px;
 }
 
-.lane:last-child,
+.lane:last-child {
+  border-right: 0;
+}
 .lane:has(+ .rail) {
   border-right: 0;
 }

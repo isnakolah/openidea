@@ -329,7 +329,16 @@ async function countUsages(view: EditorView, at: number, requests: Set<RequestId
   requests.add(request);
   try {
     const refs = await lspRequest(() =>
-      commands.lspReferences(request, doc.doc, offsetToPos(view.state.doc, at), false, false, false, new Channel()),
+      commands.lspReferences(
+        request,
+        doc.doc,
+        offsetToPos(view.state.doc, at),
+        false,
+        false,
+        false,
+        false,
+        new Channel(),
+      ),
     );
     return refs.incomplete ? null : refs.locations.length;
   } finally {

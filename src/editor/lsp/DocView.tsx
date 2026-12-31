@@ -344,7 +344,7 @@ export function DocView({
           />
         )}
         {host !== "popup" && externalUrl && (
-          <IconButton icon="external-link" size="small" title="External Documentation" onClick={openExternal} />
+          <IconButton icon="web" size="small" title="External Documentation" onClick={openExternal} />
         )}
         {host === "window" && (
           <>
@@ -395,7 +395,7 @@ export function DocView({
                   shortcut: shortcutLabel("code.quickDocumentation") || undefined,
                   run: () => moveDocPopupToWindow(host),
                 },
-                ...(externalUrl ? [{ label: "External Documentation", icon: "external-link", run: openExternal }] : []),
+                ...(externalUrl ? [{ label: "External Documentation", icon: "web", run: openExternal }] : []),
                 {
                   label: "Open quick documentation in popup",
                   checked: openInPopup,

@@ -54,6 +54,7 @@ import {
   registerServiceSelectionItems,
   registerTitleItem,
   registerToolWindow,
+  toolWindowService,
   useWorkPlaces,
   onBuildCompleted,
   onRunConfigurationsChanged,
@@ -151,7 +152,7 @@ import { ServiceImportHost } from "./serviceImport";
 import { selectedBuildTarget } from "./buildTarget";
 import { configurationChecks } from "./configurationChecks";
 import { runBeforeLaunch } from "./beforeLaunch";
-import { compoundChildren, createdConfigs } from "./configs";
+import { compoundChildren, configLabel, createdConfigs } from "./configs";
 import { targetDebuggable, remoteDebugBlocked } from "./remote";
 import { debugOnTarget } from "./targetDebug";
 import { isDebugOnly, registerBuiltinTypes, typeForConfig } from "./types";
@@ -191,6 +192,7 @@ import { previewBlockCommands } from "@/platform/markdownCommands";
 import { commandMenuItems, markdownCommandGutter, type CommandEntry } from "./markdownCommands";
 import { gradleDelegation } from "./gradleRun";
 import { activateStackTrace, useStackTraces } from "./stackTrace";
+import { watchCopiedTraces } from "./clipboardTraces";
 import { activateTestImport } from "./importedTests";
 import { activateThreadDumps } from "./threadDump/actions";
 import { activateDotnetDiagnostics } from "./dotnetDiagnostics/actions";
@@ -212,6 +214,7 @@ import {
   rerunConfig,
   rerunSession,
   resetRuns,
+  ownsRunTab,
   runningSessions,
   saveUserConfigs,
   dropStaleContextConfigs,
@@ -230,8 +233,12 @@ import {
   trackRecentConfigurations,
   useRun,
   isLive,
+  type SessionStatus,
+  whenStopped,
+  type RunSession,
 } from "./store";
 import { rerunFailedConfigs } from "./testing/rerun";
+import { recentTests, useRecentTests } from "./recentTests";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
 import {
   agentCommandsLike,
@@ -255,18 +262,50 @@ const ConfigChooserOverlay = lazyWhen(
   () => import("./ConfigChooser").then((m) => m.ConfigChooserOverlay),
 );
 
+const RecentTestsOverlay = lazyWhen(
+  () => useRecentTests((s) => s.open),
+  () => import("./RecentTestsPopup").then((m) => m.RecentTestsOverlay),
+);
+
 function trackFailedTestSelection(): () => void {
   let signature = "";
   let generation = 0;
+  const EMPTY: string[][] = [];
+  let lastId: string | null | undefined;
+  let lastStatus: SessionStatus | undefined;
+  let lastBase: RunConfig | undefined;
+  let lastPaths: string[][] = EMPTY;
   const update = () => {
     const state = useRun.getState();
-    const id =
-      (state.activeSession && failedTests(state.activeSession).length ? state.activeSession : null) ??
-      [...state.sessions].reverse().find((s) => failedTests(s.id).length > 0)?.id;
+    let id: string | null = null;
+    let paths: string[][] = EMPTY;
+    if (state.activeSession) {
+      const activePaths = failedTests(state.activeSession);
+      if (activePaths.length) {
+        id = state.activeSession;
+        paths = activePaths;
+      }
+    }
+    if (!id) {
+      for (const s of [...state.sessions].reverse()) {
+        const p = failedTests(s.id);
+        if (p.length) {
+          id = s.id;
+          paths = p;
+          break;
+        }
+      }
+    }
     const session = state.sessions.find((s) => s.id === id);
     const base = session && baseConfigOf(session);
-    const paths = id ? failedTests(id) : [];
-    const next = JSON.stringify([id, session?.status, base, paths]);
+    const status = session?.status;
+    // Fast path for output flushes: the cached paths array changes whenever the tree's version does.
+    if (id === lastId && status === lastStatus && base === lastBase && paths === lastPaths) return;
+    const next = JSON.stringify([id, status, base, paths]);
+    lastId = id;
+    lastStatus = status;
+    lastBase = base;
+    lastPaths = paths;
     if (next === signature) return;
     signature = next;
     const request = ++generation;
@@ -653,12 +692,7 @@ function stopAction() {
   }
   const debug = useDebugRunSessions.getState().sessions;
   const items = [
-    ...withoutAttachedDebug(running, useDebugRunSessions.getState().serviceSessions).map((s): MenuItem => ({
-      label: nameInPlace(s.config.name, placeOfSession(s)),
-      verbatim: true,
-      icon: "run",
-      run: () => void stopRun(s),
-    })),
+    ...runningItems((s) => void stopRun(s)),
     ...awayRuns(useHostRuns.getState().runs, useRun.getState().sessions).map((r): MenuItem => ({
       label: nameInPlace(r.name, worktreeAt(r.root)),
       verbatim: true,
@@ -727,6 +761,35 @@ function runningIn(root: string) {
     hosts,
   ).filter((r) => (r.place ?? null) === place).length;
   return count ? { text: runningText(count), tone: "muted" as const } : null;
+}
+
+/** Live runs not already listed through their debugger, by the name their tab shows. */
+function runningItems(run: (session: RunSession) => void): MenuItem[] {
+  const { configs } = useRun.getState();
+  return withoutAttachedDebug(runningSessions(), useDebugRunSessions.getState().serviceSessions).map((s) => ({
+    label: nameInPlace(configLabel(s.config, configs), placeOfSession(s)),
+    verbatim: true,
+    icon: "run",
+    run: () => run(s),
+  }));
+}
+
+/** IDEA's Show Running List: the live Run and Debug sessions; a chosen one comes to the front. */
+function showRunningList() {
+  const items = [
+    ...runningItems(({ id }) => {
+      if (!useRun.getState().sessions.some((s) => s.id === id)) return;
+      useRun.setState({ activeSession: id });
+      toolWindowService().show("run", true);
+    }),
+    ...useDebugRunSessions.getState().sessions.map((s): MenuItem => ({
+      label: s.config ? configLabel(s.config, useRun.getState().configs) : s.name,
+      verbatim: true,
+      icon: "debug",
+      run: () => s.show(),
+    })),
+  ];
+  if (items.length) showContextMenu(stopMenuAt(), [{ kind: "header", label: "Running" }, ...items]);
 }
 
 /** Under the run control. */
@@ -927,6 +990,7 @@ export function activate(): () => void {
     registerXcodeFiles(),
     registerPubspecCommands(),
     registerOverlay({ id: "run.chooser", component: ConfigChooserOverlay }),
+    registerOverlay({ id: "run.recentTests", component: RecentTestsOverlay }),
     registerOverlay({
       id: "run.editConfigs",
       component: lazyWhen(useEditConfigsOpen, () => import("./EditConfigsDialog").then((m) => m.EditConfigsOverlay)),
@@ -961,8 +1025,10 @@ export function activate(): () => void {
       },
     }),
     onWorkflowSettingsChange((w) => w.console, applyConsoleSettings),
+    onWorkflowSettingsChange((w) => [w.run.autoDetectConfigurations, w.run.excludedConfigurationTypes], scheduleReload),
     registerExternalTools(),
     activateStackTrace(),
+    watchCopiedTraces(),
     activateTestImport(),
     activateThreadDumps(),
     activateDotnetDiagnostics(),
@@ -1104,6 +1170,14 @@ export function activate(): () => void {
         run: () => stopAction(),
       },
       {
+        id: "run.showRunningList",
+        title: "Show Running List",
+        category: "Run",
+        when: "projectOpen",
+        enabled: () => runningSessions().length > 0 || useDebugRunSessions.getState().sessions.length > 0,
+        run: showRunningList,
+      },
+      {
         id: "run.stopProcess",
         title: "Stop",
         category: "Run",
@@ -1123,6 +1197,13 @@ export function activate(): () => void {
         hidden: true,
         enabled: ({ arg }) => !!takenAt(arg),
         run: ({ arg }) => takenAt(arg)?.(),
+      },
+      {
+        id: "run.whenStopped",
+        title: "Wait for a Stopping Process",
+        category: "Run",
+        hidden: true,
+        run: ({ arg }) => (typeof arg === "number" ? whenStopped(arg) : undefined),
       },
       {
         id: "run.rerun",
@@ -1424,6 +1505,16 @@ export function activate(): () => void {
               key: "run-rerun-failed",
             });
         },
+      },
+      {
+        id: "run.recentTests",
+        title: "Recent Tests",
+        description: "Rerun a test that failed lately, or tests that passed",
+        category: "Run",
+        when: "projectOpen",
+        keywords: ["rerun", "failed tests"],
+        enabled: () => recentTests().length > 0,
+        run: () => useRecentTests.setState({ open: true }),
       },
       {
         id: "run.expandAllTests",
@@ -1741,7 +1832,14 @@ export function activate(): () => void {
           const config = configFromArg(arg);
           if (!config) return;
           // `{ config, onExit }`: told when the process exits, or right away when it didn't start.
-          const onExit = (arg as { onExit?: (code: number | null, stopped: boolean) => void } | null)?.onExit;
+          // With it, `show: false` leaves the Run window closed, aborting `signal` stops the process, and
+          // runs with the same `launch` keep each other's tabs. `{ place }`: the worktree it runs in.
+          const { onExit, show, signal, launch } = (typeof arg === "object" && arg !== null ? arg : {}) as {
+            onExit?: (code: number | null, stopped: boolean) => void;
+            show?: boolean;
+            signal?: AbortSignal;
+            launch?: string;
+          };
           const place = placeArg(arg);
           const at = place === undefined ? undefined : { place };
           if (typeof onExit !== "function") {
@@ -1749,9 +1847,33 @@ export function activate(): () => void {
             else await startRun(config);
             return;
           }
-          const session = await startRun(config, undefined, undefined, { onExit, ...at });
-          if (!session || session.status === "failed") onExit(null, false);
-          else if (session.runId === null && session.status === "finished") onExit(session.exitCode, !!session.stopped);
+          let ended = false;
+          const end = (code: number | null, stopped: boolean) => {
+            if (ended) return;
+            ended = true;
+            onExit(code, stopped);
+          };
+          const session = await startRun(config, undefined, undefined, {
+            onExit: end,
+            show,
+            chain: launch ? [launch] : undefined,
+            ...at,
+          });
+          if (!session || session.status === "failed") return end(null, false);
+          if (session.runId === null && session.status === "finished") return end(session.exitCode, !!session.stopped);
+          const { id } = session;
+          // A tab closed or rerun meanwhile takes its exit listener with it.
+          const watch = () => {
+            if (!ended && !ownsRunTab(id, end)) end(null, true);
+            if (ended) unsubscribe();
+          };
+          const unsubscribe = useRun.subscribe(watch);
+          watch();
+          const stop = () => {
+            if (!ended && ownsRunTab(id, end)) void stopSession(id);
+          };
+          if (signal?.aborted) stop();
+          else signal?.addEventListener("abort", stop, { once: true });
         },
       },
       {

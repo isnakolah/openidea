@@ -189,7 +189,9 @@ button.chip:hover:enabled {
 }
 
 /* They stand where the date is, which steps aside for them. */
-.done:hover .when,
+.done:hover .when {
+  opacity: 0;
+}
 .done .when:has(+ .more:focus-visible) {
   opacity: 0;
 }

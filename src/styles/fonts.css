@@ -97,6 +97,16 @@
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* The branch, line, lock and arrow signs of shell prompts, which the package's subsets leave out. */
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("./jetbrains-mono-powerline.woff2") format("woff2");
+  unicode-range: U+E0A0-E0A2, U+E0B0-E0B3;
+}
+
 /* Source Serif 4 (optical size and weight axes): reading mode's default typeface. Vendored from
    @fontsource-variable/source-serif-4 5.3.2 under the SIL OFL 1.1 (assets/fonts/source-serif-4/OFL.txt). */
 

@@ -123,7 +123,9 @@
   }
 }
 /* What has no room (`useFold`) is in the More menu, or in the details. The name, Details and More never go. */
-.header [data-folded]:not([data-chip]),
+.header [data-folded]:not([data-chip]) {
+  display: none;
+}
 .views:not(:has(> :not([data-folded]))) {
   display: none;
 }

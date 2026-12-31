@@ -43,7 +43,9 @@ import {
   taskDiffComments,
 } from "./diffReviewComments";
 import { clearDismissedAssets } from "./sessionAssetsModel";
-import { useSkillsCatalog, useSkillsCatalogSync } from "./skillsModel";
+import { resetMcpCatalog } from "./mcpModel";
+import { resetMemoryCatalog } from "./memoryModel";
+import { resetSkillsCatalog, useSkillsCatalog, useSkillsCatalogSync } from "./skillsModel";
 import { basename, projectIdentity, useProject } from "@/platform/project";
 import { worksElsewhere } from "./sessionArrival";
 import { compareRow, ownRecipient, sessionRow } from "./place/keys";
@@ -90,7 +92,7 @@ import { highestImageNumber, prependImagePrompt, retainedImages } from "./compos
 import { withQuote } from "./conversation";
 import { asksInCard } from "./permission";
 import { loadSwarms, onSwarmEvent, resetSwarms, stripSwarmCommand } from "./swarm";
-import { loadReview, receiveReview, resetReview, warnLeftOut } from "./review/store";
+import { forgetAnswered, loadReview, receiveReview, resetReview, warnLeftOut } from "./review/store";
 // Upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
 import {
   EMPTY_ORGANIZE,
@@ -602,6 +604,10 @@ const visible = new Map<string, number>();
 const windowFocused = () => document.visibilityState !== "hidden" && document.hasFocus();
 const viewing = (task: string) => (visible.has(task) && windowFocused()) || taskWindowFocused(task);
 
+const attentionKey = (task: string) => `agent:${task}`;
+/** Tasks whose last popup asks for an answer. */
+const askedInPopup = new Set<string>();
+
 function setUnread(task: string, value: boolean, syncBackend = true) {
   const s = useAgents.getState();
   if (s.unread.has(task) === value) return;
@@ -609,6 +615,7 @@ function setUnread(task: string, value: boolean, syncBackend = true) {
   if (value) unread.add(task);
   else {
     unread.delete(task);
+    notifications().expire?.(attentionKey(task));
     if (syncBackend && isTauri()) void commands.agentMarkRead?.(task)?.catch(() => {});
   }
   useAgents.setState({ unread });
@@ -668,6 +675,40 @@ export function markVisible(task: string): () => void {
 let generation = 0;
 let draftGeneration = 0;
 const modelFlights = new Map<string, { launch: string; generation: number; draftGeneration: number | null }>();
+type OverrideKey = "mcpOverrides" | "skillOverrides" | "memoryOverrides";
+type OverrideFlight<K extends OverrideKey> = {
+  pending: number;
+  confirmed: AgentTask[K];
+  confirmedByRpc: boolean;
+  optimistic: AgentTask[K];
+  tail: Promise<void>;
+};
+const overrideFlights: { [K in OverrideKey]: Map<string, OverrideFlight<K>> } = {
+  mcpOverrides: new Map(),
+  skillOverrides: new Map(),
+  memoryOverrides: new Map(),
+};
+
+function clearOverrideFlights(taskId?: string) {
+  for (const map of Object.values(overrideFlights)) {
+    if (taskId === undefined) map.clear();
+    else map.delete(taskId);
+  }
+}
+
+function applyPendingOverrides(task: AgentTask): AgentTask {
+  let next = task;
+  const apply = <K extends OverrideKey>(field: K) => {
+    const flight = overrideFlights[field].get(task.id);
+    if (!flight) return;
+    if (!flight.confirmedByRpc) flight.confirmed = task[field];
+    next = { ...next, [field]: flight.optimistic };
+  };
+  apply("mcpOverrides");
+  apply("skillOverrides");
+  apply("memoryOverrides");
+  return next;
+}
 
 const selectedProvider = () => {
   const { providers, draft } = useAgents.getState();
@@ -853,6 +894,7 @@ export async function connect(resume?: AbortSignal): Promise<void> {
     }
   }
   const gen = ++generation;
+  clearOverrideFlights();
   // A parked phone draft keeps its live worktree, but not another member's settings.
   const member = cached?.draft.projectRoot;
   const members = project?.workspace?.projects;
@@ -921,11 +963,13 @@ export async function connect(resume?: AbortSignal): Promise<void> {
       for (const key of current.entryLoads.keys()) if (isTaskKey(key, task.id)) refresh.add(key);
     }
   }
+  // Preserve overrides started while a connect(resume) snapshot was in flight.
+  const byId = new Map(tasks.map((t) => [t.id, applyPendingOverrides(t)]));
   useAgents.setState({
     loaded: true,
     error: null,
     ...(key && !tasks.some((t) => t.id === useAgents.getState().docked) ? { docked: null } : {}),
-    tasks: new Map(tasks.map((t) => [t.id, t])),
+    tasks: byId,
     unread: initialUnread,
     entries,
     entryRevisions: new Map(),
@@ -1287,11 +1331,15 @@ export function disconnect() {
   arrivedWhileLoading.clear();
   clearMobileImages();
   modelFlights.clear();
+  clearOverrideFlights();
   closedTaskMru.length = 0;
   clearChangeRefreshes();
   resetAllAgentFontZoom();
   resetAgentDiffComments();
   resetSwarms();
+  resetMcpCatalog();
+  resetSkillsCatalog();
+  resetMemoryCatalog();
   useAgents.setState({
     limits: new Map(),
     limitInfo: new Map(),
@@ -1356,7 +1404,7 @@ function onEvent(e: AgentEvent) {
       if (retiredTasks.has(e.task.id)) return;
       const prev = s.tasks.get(e.task.id);
       if (isTauri()) prepareCheckout(e.task);
-      useAgents.setState({ tasks: new Map(s.tasks).set(e.task.id, e.task) });
+      useAgents.setState({ tasks: new Map(s.tasks).set(e.task.id, applyPendingOverrides(e.task)) });
       if (
         prev &&
         (prev.title !== e.task.title ||
@@ -1365,6 +1413,9 @@ function onEvent(e: AgentEvent) {
           isWaitingForNetwork(prev) !== isWaitingForNetwork(e.task))
       )
         notifyTabTitlesChanged();
+      if (prev && !isBusy(prev.status) && isBusy(e.task.status)) forgetAnswered();
+      if (e.task.status !== "needsInput" && askedInPopup.delete(e.task.id))
+        notifications().expire?.(attentionKey(e.task.id));
       if (e.task.unread && !prev?.unread) markUnread(e.task.id);
       else if (prev?.unread && !e.task.unread) setUnread(e.task.id, false, false);
       if (e.task.status === "archived") {
@@ -1388,6 +1439,9 @@ function onEvent(e: AgentEvent) {
     case "attention": {
       if (retiredTasks.has(e.task)) return;
       markUnread(e.task);
+      const current = s.tasks.get(e.task);
+      if (current && current.status !== "archived" && viewing(e.task) && !s.quietTasks.has(e.task) && isTauri())
+        void commands.agentMarkRead?.(e.task)?.catch(() => {});
       notifyAttention(e.task, e.eventId, e.reason);
       break;
     }
@@ -1409,6 +1463,7 @@ function onEvent(e: AgentEvent) {
     case "removed": {
       if (s.quietTasks.has(e.id) || s.tasks.get(e.id)?.imported) retiredTasks.add(e.id);
       clearTaskMaps(e.id);
+      clearOverrideFlights(e.id);
       clearAgentDiffComments(e.id);
       const tasks = new Map(s.tasks);
       tasks.delete(e.id);
@@ -1533,7 +1588,7 @@ function notifyAttention(
   if (reason === "input") flashTaskbarForRequest();
   // The Lead speaks for a software factory's team; its members' sessions say nothing by themselves.
   if (known?.factory) return;
-  const key = `agent:${taskId}`;
+  const key = attentionKey(taskId);
   // The event's sound plays also while the window has focus; only muting the notification
   // itself silences it, whatever the popup type of the group.
   const silent = retry ? retry.silent : !isMuted({ key }) && playAgentSound(eventId, reason);
@@ -1543,6 +1598,9 @@ function notifyAttention(
   const background = !!known && !!root && known.isolation === "worktree" && !worksIn(known, root);
   // In the IDE the session widget and the status bar show it; the OS tells a user who is away.
   if (document.hasFocus() && !background) return;
+  // Before the wait below: a status change meanwhile must not close the popup on its way.
+  if (reason === "input") askedInPopup.add(taskId);
+  else askedInPopup.delete(taskId);
   // Whether it offers Review depends on what the task changed: know that first.
   if (reason === "finished" && !retry && !useAgents.getState().changes.has(taskId)) {
     void refreshChanges(taskId)
@@ -1621,6 +1679,33 @@ async function readPage(task: string, subagent: string | null, before: number | 
   const entries = await decodeSnapshot<AgentEntry[]>(page.entries);
   bindMobileImages(task, subagent, entries, page.images, page.start);
   return { entries, start: page.start, earlier: page.earlier };
+}
+
+/** One decoded page of a conversation, with the absolute index of its first entry. */
+export interface EntriesPage {
+  entries: AgentEntry[];
+  start: number;
+}
+
+/**
+ * One page of a conversation: compressed and bounded when the host supports `agent_entries_mobile`.
+ * A host without it falls back to unpaged entries with `start: 0`.
+ */
+export async function readEntriesPage(
+  task: string,
+  subagent: string | null,
+  before: number | null,
+  from: number | null,
+): Promise<EntriesPage> {
+  if (hostSupports("agent_entries_mobile") && typeof DecompressionStream !== "undefined") {
+    try {
+      return await readPage(task, subagent, before, from);
+    } catch (error) {
+      if (!isMissingRemoteCommand(error, "agent_entries_mobile")) throw error;
+    }
+  }
+  const entries = await withHistoryTimeout(readUnpagedEntries(task, subagent));
+  return { entries, start: 0 };
 }
 
 /** Over a network, pages arrive compressed and images are read as they are shown. */
@@ -2401,12 +2486,8 @@ function buildTargetRequest(
 ): NewAgentBatchTarget | null {
   const providers = useAgents.getState().providers;
   const provider = providers.find((p) => p.id === providerId);
-  const slotDraft: Draft = {
-    ...draft,
-    provider: providerId,
-    config: slotConfig,
-  };
-  const options = draftConfig(provider, slotDraft);
+  const slotChoices: AgentConfigChoice[] = Object.entries(slotConfig).map(([id, value]) => ({ id, value }));
+  const options = draftConfig(provider, slotChoices);
   if (
     options.some(
       (o) =>
@@ -2415,7 +2496,7 @@ function buildTargetRequest(
   ) {
     return null;
   }
-  const config = sessionChoices(options, providerDefaults(providerId).service_tier);
+  const config = sessionChoices(options, slotConfig.service_tier ?? providerDefaults(providerId).service_tier);
   return {
     provider: providerId,
     config,
@@ -2561,16 +2642,18 @@ export async function refreshSession(task: string) {
   }
 }
 
+let externalScanSeq = 0;
+
 export async function refreshExternalSessions(scope: SessionScope = useAgents.getState().externalScope) {
   const started = generation;
+  const seq = ++externalScanSeq;
   try {
     const external = await call(commands.agentExternalSessions(scope));
-    if (generation === started) useAgents.setState({ external, externalScope: scope, externalError: null });
+    if (generation === started && seq === externalScanSeq)
+      useAgents.setState({ external, externalScope: scope, externalError: null });
   } catch (e) {
-    if (generation === started)
-      useAgents.setState({
-        externalError: e instanceof Error ? e.message : String(e),
-      });
+    if (generation === started && seq === externalScanSeq)
+      useAgents.setState({ externalError: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -2591,7 +2674,8 @@ export function ensureExternalSessions(): Promise<void> {
   if (last?.generation === generation && (last.flight || Date.now() - last.at < EXTERNAL_FRESH_MS))
     return last.flight ?? Promise.resolve();
   const started = generation;
-  const flight: Promise<void> = refreshExternalSessions().finally(() => {
+  // This project's sessions, whatever scope Import Sessions… last listed.
+  const flight: Promise<void> = refreshExternalSessions("project").finally(() => {
     if (externalLoad?.flight === flight) externalLoad = { generation: started, at: Date.now(), flight: null };
   });
   externalLoad = { generation: started, at: Date.now(), flight };
@@ -3306,48 +3390,61 @@ export function setDraftMemoryOverrides(memoryOverrides: AgentMemoryOverrides) {
   updateDraft({ memoryOverrides: isEmpty ? undefined : memoryOverrides });
 }
 
-export async function setTaskMcpOverrides(task: string, overrides: Record<string, boolean>): Promise<void> {
-  const prev = useAgents.getState().tasks.get(task);
-  if (prev) {
-    useAgents.setState((s) => ({
-      tasks: new Map(s.tasks).set(task, { ...prev, mcpOverrides: overrides }),
-    }));
+const patchTaskOverride = <K extends OverrideKey>(task: string, field: K, value: AgentTask[K]) =>
+  useAgents.setState((s) => {
+    const current = s.tasks.get(task);
+    return current ? { tasks: new Map(s.tasks).set(task, { ...current, [field]: value }) } : s;
+  });
+
+function setTaskOverride<K extends OverrideKey>(id: string, key: K, next: AgentTask[K], rpc: () => Promise<AgentTask>) {
+  const flights = overrideFlights[key];
+  const gen = generation;
+  let flight = flights.get(id);
+  if (flight) {
+    flight.pending += 1;
+    flight.optimistic = next;
+  } else {
+    const prev = useAgents.getState().tasks.get(id);
+    if (!prev) return Promise.resolve();
+    flight = {
+      pending: 1,
+      confirmed: prev[key],
+      confirmedByRpc: false,
+      optimistic: next,
+      tail: Promise.resolve(),
+    };
+    flights.set(id, flight);
   }
-  const updated = await call(commands.agentSetMcpOverrides(task, overrides));
-  useAgents.setState((s) => ({
-    tasks: new Map(s.tasks).set(task, updated),
-  }));
+  const live = () => gen === generation && flights.get(id) === flight;
+  patchTaskOverride(id, key, next);
+  const run = flight.tail.then(async () => {
+    try {
+      if (!live() || !useAgents.getState().tasks.has(id)) return;
+      const updated = await rpc();
+      if (!live()) return;
+      flight.confirmed = updated[key];
+      flight.confirmedByRpc = true;
+      if (flight.pending === 1) patchTaskOverride(id, key, updated[key]);
+    } catch (err) {
+      if (flight.pending === 1 && live()) patchTaskOverride(id, key, flight.confirmed);
+      throw err;
+    } finally {
+      flight.pending -= 1;
+      if (flight.pending === 0 && flights.get(id) === flight) flights.delete(id);
+    }
+  });
+  flight.tail = run.catch(() => {});
+  return run;
 }
 
-export async function setTaskSkillOverrides(task: string, overrides: Record<string, AgentSkillMode>): Promise<void> {
-  const prev = useAgents.getState().tasks.get(task);
-  if (prev) {
-    useAgents.setState((s) => ({
-      tasks: new Map(s.tasks).set(task, { ...prev, skillOverrides: overrides }),
-    }));
-  }
-  const updated = await call(commands.agentSetSkillOverrides(task, overrides));
-  useAgents.setState((s) => ({
-    tasks: new Map(s.tasks).set(task, updated),
-  }));
-}
-
-export async function setTaskMemoryOverrides(task: string, overrides: AgentMemoryOverrides): Promise<void> {
-  const isEmpty = overrides.autoMemory == null;
-  const prev = useAgents.getState().tasks.get(task);
-  if (prev) {
-    useAgents.setState((s) => ({
-      tasks: new Map(s.tasks).set(task, {
-        ...prev,
-        memoryOverrides: isEmpty ? null : overrides,
-      }),
-    }));
-  }
-  const updated = await call(commands.agentSetMemoryOverrides(task, overrides));
-  useAgents.setState((s) => ({
-    tasks: new Map(s.tasks).set(task, updated),
-  }));
-}
+export const setTaskMcpOverrides = (task: string, overrides: Record<string, boolean>) =>
+  setTaskOverride(task, "mcpOverrides", overrides, () => call(commands.agentSetMcpOverrides(task, overrides)));
+export const setTaskSkillOverrides = (task: string, overrides: Record<string, AgentSkillMode>) =>
+  setTaskOverride(task, "skillOverrides", overrides, () => call(commands.agentSetSkillOverrides(task, overrides)));
+export const setTaskMemoryOverrides = (task: string, overrides: AgentMemoryOverrides) =>
+  setTaskOverride(task, "memoryOverrides", overrides.autoMemory == null ? null : overrides, () =>
+    call(commands.agentSetMemoryOverrides(task, overrides)),
+  );
 
 /** The composer the user is looking at: the Agents surface on show, else the one typed in last. */
 function activeComposerKey(): string {

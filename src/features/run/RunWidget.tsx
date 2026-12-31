@@ -17,7 +17,7 @@ import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
 import { placeOfRoot, useDebugRunSessions, useWebRunConfigs, useWorkPlaces } from "@/workbench/contributions";
-import { kindLabel } from "./configs";
+import { kindLabel, moduleSuffixes } from "./configs";
 import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { cmakeConfigName, cmakeDebugUnavailable } from "./cmake";
@@ -113,7 +113,7 @@ export function RunWidget() {
   const chooserOpen = useRun((s) => s.chooserOpen);
   const topTurn = useRun((s) => s.topTurn);
   const selected = configs.find((c) => c.id === shownId);
-  const selectedName = selected ? cmakeConfigName(selected, tx) : "";
+  const selectedName = selected ? cmakeConfigName(selected, tx) + moduleSuffixes(configs)(selected) : "";
   const currentFile = shownId === CURRENT_FILE;
   // Remote JVM Debug and the like: only Debug applies, as in IDEA.
   const debugOnly = !!selected && isDebugOnly(selected);
