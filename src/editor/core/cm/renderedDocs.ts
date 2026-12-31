@@ -71,6 +71,7 @@ import {
   type DocStyle,
   type RenderedDoc,
 } from "./docRender";
+import { addAlertIcons, docContent } from "./renderedDocContent";
 import { LINE_INSET } from "./lineInset";
 import { peekRenderedDoc, watchRenderedDoc, type RenderedDocQuery } from "./renderedDocPlugins";
 import { docRefOffset, renderXmlDoc, xmlDocContent } from "./xmlDocRender";
@@ -330,10 +331,6 @@ function isRendered(state: EditorState, from: number): boolean {
 
 // --- the widget ---------------------------------------------------------------
 
-/** A section's title as shown: translated, unless it is a tag as written (`@hide`). */
-const sectionTitle = (section: RenderedDoc["sections"][number]) =>
-  section.translate ? tx(section.title) : section.title;
-
 /** Bumped when the UI language changes: widgets made before draw their titles in the old one. */
 let labelEpoch = 0;
 
@@ -383,58 +380,8 @@ function inheritedContent({ name, comment, refHref }: InheritedDoc): DocumentFra
   link.textContent = name;
   from.append(doc ? tx("From") : tx("Nothing is written in"), " ", link);
   out.append(from);
+  addAlertIcons(out);
   return out;
-}
-
-/** A comment's parts as elements. */
-function docContent(doc: RenderedDoc): HTMLElement {
-  const titles = doc.sections.map(sectionTitle);
-  const content = document.createElement("div");
-  if (doc.summary) {
-    const summary = document.createElement("div");
-    summary.className = "cm-openidea-renderedDocSummary";
-    summary.innerHTML = doc.summary;
-    content.appendChild(summary);
-  }
-  if (doc.description) {
-    const body = document.createElement("div");
-    body.className = "cm-openidea-renderedDocBody";
-    body.innerHTML = doc.description;
-    content.appendChild(body);
-  }
-  if (doc.sections.length) {
-    const list = document.createElement("dl");
-    list.className = "cm-openidea-renderedDocSections";
-    doc.sections.forEach((section, s) => {
-      section.rows.forEach((row, i) => {
-        const title = document.createElement("dt");
-        // The section's title heads its first row only, as IDEA lists `Params:`.
-        if (i === 0) title.textContent = `${titles[s]}:`;
-        list.appendChild(title);
-        const value = document.createElement("dd");
-        if (row.name !== null) {
-          const name = document.createElement("code");
-          name.textContent = row.name;
-          value.appendChild(name);
-        }
-        if (row.type !== null) {
-          if (row.name !== null) value.appendChild(document.createTextNode(" "));
-          const type = document.createElement("code");
-          type.className = "cm-openidea-docType";
-          type.textContent = row.type;
-          value.appendChild(type);
-        }
-        if ((row.name !== null || row.type !== null) && row.html) value.appendChild(document.createTextNode(" – "));
-        const text = document.createElement("span");
-        text.className = "cm-openidea-renderedDocText";
-        text.innerHTML = row.html;
-        value.appendChild(text);
-        list.appendChild(value);
-      });
-    });
-    content.appendChild(list);
-  }
-  return content;
 }
 
 /**
@@ -510,11 +457,13 @@ class DocWidget extends WidgetType {
         const language = /\blanguage-(\S+)/.exec(code.className)![1]!;
         void highlightInto(code, (code.textContent ?? "").trimEnd(), language);
       }
+      addAlertIcons(dom);
       if (inherited) dom.append(inherited.dom);
     };
     if (inherit) {
       const key = `${this.path}\u0000${this.text}\u0000${followingLine(view.state, this.to)}`;
       inherited = { dom: document.createElement("div"), doc: null };
+      inherited.dom.className = "cm-openidea-renderedDocInherited";
       const target = inherited;
       const show = (next: InheritedDoc) => {
         target.doc = next;
@@ -1052,12 +1001,6 @@ export function toggleRenderedViewAtCaret(view: EditorView): boolean {
   return true;
 }
 
-/**
- * Colours come from the colour scheme's doc comment attributes, as IDEA's rendered view
- * takes them: the text is the comment's colour (`--syn-doc-comment`) and code and names
- * are a tag value's (`--syn-doc-comment-tag-value`). So the rendered comment reads like
- * the source one, and follows the theme and any Color Scheme edit.
- */
 /** IDEA's narrowest and (by default) widest rendered comment, DocRendererAppearanceSettings MIN_WIDTH / DEFAULT_MAX_WIDTH. */
 const DOC_MIN_WIDTH = 350;
 const DOC_MAX_WIDTH = 680;
@@ -1101,6 +1044,10 @@ const docMetrics = ViewPlugin.fromClass(
   },
 );
 
+/** An accent inside a comment, quieter than in the code around it. */
+const muted = (token: string) => `color-mix(in oklab, var(${token}) 60%, var(--fg-secondary))`;
+const guideTone = (token: string) => `color-mix(in oklab, var(${token}) 60%, var(--bg-editor))`;
+
 const docsTheme = EditorView.theme({
   ".cm-openidea-renderedDoc": {
     // No vertical margin: the editor measures a block widget by its border box, so a
@@ -1117,55 +1064,155 @@ const docsTheme = EditorView.theme({
     borderLeftWidth: "2px",
     borderLeftStyle: "solid",
     borderLeftColor: "var(--border-doc-comment-guide, var(--border))",
-    color: "var(--syn-doc-comment)",
+    color: "var(--fg-secondary)",
+    // The details stack in a narrow comment.
+    containerType: "inline-size",
+    textWrap: "pretty",
     fontFamily: "var(--font-ui)",
     fontSize: "var(--fs-ui)",
-    lineHeight: "1.55",
+    lineHeight: "20px",
     cursor: "auto",
     WebkitUserSelect: "text",
     userSelect: "text",
   },
-  ".cm-openidea-renderedDocSummary": { marginBottom: "6px", fontWeight: "600" },
-  ".cm-openidea-renderedDoc a": { color: "var(--link)", textDecoration: "none" },
-  ".cm-openidea-renderedDoc a:hover": { textDecoration: "underline" },
-  ".cm-openidea-renderedDoc p": { margin: "0 0 6px" },
-  ".cm-openidea-renderedDoc p:last-child": { marginBottom: "0" },
+  // The guide takes the most severe tone of what the comment warns of.
+  ".cm-openidea-renderedDoc:has(.cm-openidea-renderedDocMust-info)": { borderLeftColor: guideTone("--info") },
+  ".cm-openidea-renderedDoc:has(.cm-openidea-renderedDocMust-warn)": { borderLeftColor: guideTone("--warning") },
+  ".cm-openidea-renderedDoc:has(.cm-openidea-renderedDocMust-bad)": { borderLeftColor: guideTone("--danger") },
+  ".cm-openidea-renderedDocSummary": {
+    marginBottom: "2px",
+    color: "var(--fg-editor)",
+    fontSize: "14px",
+    fontWeight: "600",
+  },
+  ".cm-openidea-renderedDoc p": { margin: "0" },
+  ".cm-openidea-renderedDoc blockquote": { margin: "0", paddingLeft: "var(--space-3)" },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocBody > * + *, .cm-openidea-renderedDoc .cm-openidea-renderedDocText > * + p, .cm-openidea-renderedDoc .cm-openidea-renderedDocText > * + pre":
+    {
+      marginTop: "var(--space-2)",
+    },
+  ".cm-openidea-renderedDoc a": { color: muted("--link"), textDecoration: "none" },
+  ".cm-openidea-renderedDoc a:hover": { textDecoration: "underline", textUnderlineOffset: "3px" },
   ".cm-openidea-renderedDoc code": {
     fontFamily: "var(--font-mono)",
-    fontSize: "0.92em",
-    color: "var(--syn-doc-comment-tag-value)",
-    padding: "0 4px",
-    borderRadius: "var(--radius-small)",
-    background: "var(--bg-elev)",
-    border: "1px solid var(--border)",
+    fontSize: "var(--fs-small)",
+    color: "var(--fg-editor)",
   },
-  ".cm-openidea-renderedDoc pre": {
-    margin: "0 0 6px",
-    whiteSpace: "pre",
-    padding: "6px 8px",
-    overflowX: "auto",
-    borderRadius: "var(--radius-small)",
-    background: "var(--bg-elev)",
-  },
-  ".cm-openidea-renderedDoc pre code": { padding: "0", background: "none", border: "none" },
-  ".cm-openidea-renderedDoc ul, .cm-openidea-renderedDoc ol": { margin: "0 0 6px", paddingLeft: "20px" },
-  // A sentence full of references reads as a sentence, not as a row of chips.
-  ".cm-openidea-renderedDoc a code": { padding: "0", background: "none", border: "none", color: "inherit" },
+  ".cm-openidea-renderedDoc a code": { color: "inherit" },
   // As specific as the code rule it must beat, or a link takes the plain code colour.
-  ".cm-openidea-renderedDoc code.cm-openidea-docLink": { color: "var(--accent)" },
+  ".cm-openidea-renderedDoc code.cm-openidea-docLink": { color: muted("--link") },
   ".cm-openidea-renderedDoc code[data-doc-link-target]": { cursor: "pointer" },
   ".cm-openidea-renderedDoc code[data-doc-link-target]:hover": { textDecoration: "underline" },
-  ".cm-openidea-renderedDocSections": {
-    display: "grid",
-    gridTemplateColumns: "max-content 1fr",
-    gap: "2px 8px",
-    margin: "8px 0 0",
+  ".cm-openidea-renderedDoc code.cm-openidea-docType": { color: "var(--fg-muted)" },
+  ".cm-openidea-renderedDoc code.cm-openidea-renderedDoc-name": { color: muted("--syn-constant") },
+  ".cm-openidea-renderedDoc code.cm-openidea-renderedDoc-number": { color: muted("--syn-number") },
+  ".cm-openidea-renderedDoc code.cm-openidea-renderedDoc-keyword": { color: muted("--syn-keyword") },
+  ".cm-openidea-renderedDoc code.cm-openidea-renderedDoc-string": { color: muted("--syn-string") },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDoc-good": { color: muted("--success") },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDoc-warn": { color: muted("--warning") },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDoc-bad": { color: muted("--danger") },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDoc-info": { color: muted("--info") },
+  ".cm-openidea-renderedDoc pre": {
+    margin: "0",
+    whiteSpace: "pre",
+    padding: "6px var(--space-3)",
+    overflowX: "auto",
+    borderRadius: "var(--radius-tab)",
+    background: "var(--bg-elev)",
+    fontSize: "var(--fs-small)",
+    lineHeight: "20px",
   },
-  ".cm-openidea-renderedDoc code.cm-openidea-docType": { color: "var(--syn-doc-comment)" },
-  ".cm-openidea-renderedDocSections dt": { color: "var(--syn-doc-comment)" },
-  ".cm-openidea-renderedDocSections dd": { margin: "0" },
-  ".cm-openidea-renderedDocFrom": { marginTop: "4px", fontSize: "var(--fs-small)", color: "var(--fg-muted)" },
-  ".cm-openidea-renderedDocText p": { display: "inline", margin: "0" },
+  ".cm-openidea-renderedDoc ul, .cm-openidea-renderedDoc ol": {
+    margin: "0",
+    padding: "0 0 0 var(--space-4)",
+  },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocBody > * + ul, .cm-openidea-renderedDoc .cm-openidea-renderedDocBody > * + ol":
+    { marginTop: "var(--space-1)" },
+  ".cm-openidea-renderedDoc li": { paddingLeft: "var(--space-1)" },
+  ".cm-openidea-renderedDoc li + li": { marginTop: "2px" },
+  ".cm-openidea-renderedDoc li::marker": { color: "var(--fg-muted)" },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocHeading, .cm-openidea-renderedDoc .cm-openidea-renderedDocBody > * + .cm-openidea-renderedDocHeading":
+    {
+      margin: "var(--space-3) 0 2px",
+      color: "var(--fg-editor)",
+      fontSize: "var(--fs-ui)",
+      fontWeight: "600",
+    },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocHeading:first-child": { marginTop: "0" },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocBody > .cm-openidea-renderedDocHeading + *": { marginTop: "0" },
+  ".cm-openidea-renderedDocKnow": {
+    display: "grid",
+    rowGap: "var(--space-1)",
+    margin: "var(--space-2) 0 var(--space-3)",
+  },
+  ".cm-openidea-renderedDocKnow:first-child": { marginTop: "0" },
+  ".cm-openidea-renderedDocKnow:last-child": { marginBottom: "0" },
+  ".cm-openidea-renderedDocMust": {
+    display: "grid",
+    gridTemplateColumns: "16px minmax(0, 1fr)",
+    columnGap: "var(--space-3)",
+    padding: "var(--space-2) var(--space-3)",
+    borderRadius: "var(--radius-tab)",
+  },
+  ".cm-openidea-renderedDocMust > svg": { marginTop: "2px", opacity: "0.85" },
+  ".cm-openidea-renderedDocMustBody": { gridColumn: "2" },
+  ".cm-openidea-renderedDocMust-warn": { background: "color-mix(in oklab, var(--warning) 11%, var(--bg-editor))" },
+  ".cm-openidea-renderedDocMust-bad": { background: "color-mix(in oklab, var(--danger) 12%, var(--bg-editor))" },
+  ".cm-openidea-renderedDocMust-info": { background: "color-mix(in oklab, var(--info) 12%, var(--bg-editor))" },
+  ".cm-openidea-renderedDocKind": { fontSize: "var(--fs-small)", fontWeight: "600" },
+  ".cm-openidea-renderedDocFirst": { color: "var(--fg-strong)", fontWeight: "500" },
+  ".cm-openidea-renderedDocFirst code": { fontSize: "var(--fs-ui)", fontWeight: "500" },
+  ".cm-openidea-renderedDocFacts": {
+    display: "grid",
+    // The names take their own width, but never leave the text without room.
+    gridTemplateColumns: "80px fit-content(45%) minmax(0, 1fr)",
+    columnGap: "var(--space-3)",
+    rowGap: "var(--space-1)",
+    alignItems: "baseline",
+    margin: "var(--space-3) 0 0",
+  },
+  ".cm-openidea-renderedDocFacts + .cm-openidea-renderedDocFacts": { marginTop: "var(--space-2)" },
+  ".cm-openidea-renderedDocFacts:first-child, .cm-openidea-renderedDocKnow + .cm-openidea-renderedDocFacts": {
+    marginTop: "0",
+  },
+  ".cm-openidea-renderedDocLabel": { gridColumn: "1", color: "var(--fg-muted)", fontSize: "var(--fs-small)" },
+  ".cm-openidea-renderedDocName": { gridColumn: "2", minWidth: "64px", overflowWrap: "anywhere" },
+  ".cm-openidea-renderedDocFacts > dd": { gridColumn: "3", minWidth: "0", margin: "0" },
+  ".cm-openidea-renderedDocFacts > dd.cm-openidea-renderedDocWide": { gridColumn: "2 / -1" },
+  "@container (max-width: 420px)": {
+    ".cm-openidea-renderedDocFacts": { gridTemplateColumns: "fit-content(45%) minmax(0, 1fr)" },
+    ".cm-openidea-renderedDocLabel": { gridColumn: "1 / -1" },
+    ".cm-openidea-renderedDocName": { gridColumn: "1", minWidth: "0" },
+    ".cm-openidea-renderedDocFacts > dd": { gridColumn: "2" },
+    ".cm-openidea-renderedDocFacts > dd.cm-openidea-renderedDocWide": { gridColumn: "1 / -1" },
+  },
+  ".cm-openidea-renderedDocSheet": {
+    borderRadius: "var(--radius-tab)",
+    background: "var(--bg-elev)",
+    overflowX: "auto",
+  },
+  ".cm-openidea-renderedDoc .cm-openidea-renderedDocBody > * + .cm-openidea-renderedDocSheet": {
+    marginTop: "var(--space-3)",
+  },
+  ".cm-openidea-renderedDocSheet table": { width: "100%", borderCollapse: "collapse" },
+  ".cm-openidea-renderedDocSheet th": {
+    padding: "6px var(--space-3) var(--space-1)",
+    color: "var(--fg-muted)",
+    fontSize: "var(--fs-small)",
+    fontWeight: "400",
+    textAlign: "start",
+  },
+  ".cm-openidea-renderedDocSheet td": { padding: "var(--space-1) var(--space-3)" },
+  ".cm-openidea-renderedDocSheet tr + tr td, .cm-openidea-renderedDocSheet thead + tbody td": {
+    borderTop: "1px solid var(--bg-hover)",
+  },
+  ".cm-openidea-renderedDocInherited:not(:first-child)": { marginTop: "var(--space-2)" },
+  ".cm-openidea-renderedDocFrom": {
+    marginTop: "var(--space-3)",
+    fontSize: "var(--fs-small)",
+    color: "var(--fg-muted)",
+  },
+  ".cm-openidea-renderedDocFrom:first-child": { marginTop: "0" },
   ".cm-openidea-docToggle": {
     // At the comment's first line, at the right of the icon area (IDEA aligns it right).
     alignSelf: "flex-start",

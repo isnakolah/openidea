@@ -1,0 +1,57 @@
+<div class="docread__ed">
+  <div class="docread__stack">
+    <div>
+      <div class="docread__doc docread__bar-warn">
+        <div class="docread__know">
+          <div class="docread__must docread__must-warn">
+            <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="16" width="16"></svg>
+            <div>
+              <div class="docread__kind docread__warn">Deprecated</div>
+              <span class="docread__first">
+                Use
+                <a><code>SendByEmail</code></a>
+                instead.
+              </span>
+              The postal service ends in March.
+            </div>
+          </div>
+        </div>
+        <p>Prints the receipt and hands it to the post.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public</span> Task <span class="docread__f docread__old">SendByPost</span>(Receipt receipt)</div>
+    </div>
+    <div>
+      <div class="docread__doc docread__bar-bad">
+        <div class="docread__know">
+          <div class="docread__must docread__must-bad">
+            <svg class="icons__icon" data-icon="error" aria-hidden="true" height="16" width="16"></svg>
+            <div>
+              <div class="docread__kind docread__bad">Warning</div>
+              <span class="docread__first">This can’t be undone.</span>
+              Use
+              <a><code>Cancel</code></a>
+              to keep its history.
+            </div>
+          </div>
+        </div>
+        <p>Deletes the order and everything written about it.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public</span> Task <span class="docread__f">Delete</span>(Guid orderId)</div>
+    </div>
+    <div>
+      <div class="docread__doc docread__bar-info">
+        <div class="docread__know">
+          <div class="docread__must docread__must-info">
+            <svg class="icons__icon" data-icon="info" aria-hidden="true" height="16" width="16"></svg>
+            <div>
+              <div class="docread__kind docread__info">Experimental</div>
+              <span class="docread__first">It can change or go in any release.</span>
+            </div>
+          </div>
+        </div>
+        <p>Guesses when the order will arrive.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public</span> DateTime <span class="docread__f">Estimate</span>(Order order)</div>
+    </div>
+  </div>
+</div>

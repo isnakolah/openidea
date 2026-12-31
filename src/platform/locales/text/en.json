@@ -20306,5 +20306,7 @@
   "Inherited documentation": "Inherited documentation",
   "Nothing is written in": "Nothing is written in",
   "{count} passed": "{count} passed",
-  "Test output": "Test output"
+  "Test output": "Test output",
+  "Remarks": "Remarks",
+  "Experimental": "Experimental"
 }

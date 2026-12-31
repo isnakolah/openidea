@@ -82,7 +82,7 @@ it("renders the plugin's translated HTML and toggles back when the answer change
   expect(measure).toHaveBeenCalled();
   const original = renderedDocAtTarget(widget(v).querySelector("p"));
   expect(original).toMatchObject({ translated: false });
-  expect(widget(v).querySelector(".cm-openidea-renderedDocSections")).toBeNull();
+  expect(widget(v).querySelector(".cm-openidea-renderedDocFacts")).toBeNull();
 });
 
 it("sanitizes plugin HTML before showing it", async () => {

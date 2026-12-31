@@ -1,0 +1,53 @@
+<div class="docread__ed">
+  <div class="docread__doc">
+    <div class="docread__title">The life of an order</div>
+    <p>An order moves one way, and each step is written down with who did it and when.</p>
+    <p>
+      A draft can still change. Once
+      <a><code>Confirm</code></a>
+      has run, only its delivery can.
+    </p>
+    <div class="docread__sheet">
+      <table class="docread__table">
+        <tbody>
+          <tr>
+            <th>State</th>
+            <th>Next</th>
+            <th>Who</th>
+          </tr>
+          <tr>
+            <td><code>Draft</code></td>
+            <td>Confirmed or cancelled</td>
+            <td>The customer</td>
+          </tr>
+          <tr>
+            <td><code>Confirmed</code></td>
+            <td>Sent or cancelled</td>
+            <td>The shop</td>
+          </tr>
+          <tr>
+            <td><code>Sent</code></td>
+            <td>Nothing</td>
+            <td>The courier</td>
+          </tr>
+          <tr>
+            <td><code>Cancelled</code></td>
+            <td>Nothing</td>
+            <td>Either</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="docread__part">
+      <div class="docread__h">Remarks</div>
+      Before an order is sent, it must have:
+      <ul class="docread__list">
+        <li>an address in a country the shop delivers to</li>
+        <li>a payment that is not older than <code class="docread__num">30</code> days</li>
+        <li>every item in stock</li>
+      </ul>
+    </div>
+    <div class="docread__facts docread__facts-first"><span class="docread__label">See also</span><span class="docread__wide docread__v"><a><code>OrderEvent</code></a>, <a><code>DeliveryPolicy</code></a></span></div>
+  </div>
+  <div class="docread__src"><span class="docread__k">public enum</span> OrderState</div>
+</div>

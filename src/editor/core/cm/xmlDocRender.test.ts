@@ -25,9 +25,9 @@ describe("renderXmlDoc", () => {
       "Returns a page of todos as { [`Page<T>.Data`](ref), [`Page<T>.NextCursor`](ref) }. " +
         "Pass [`Page<T>.NextCursor`](ref) back as `Cursor` for the next page.",
     );
-    expect(doc.sections.map((s) => [s.title, s.rows.map((r) => shown(r.html))])).toEqual([
-      ["Params", ["`Limit` — At least `1`."]],
-      ["Returns", ["The [`Page<T>`](ref)."]],
+    expect(doc.sections.map((s) => [s.title, s.rows.map((r) => [r.name, shown(r.html)])])).toEqual([
+      ["Params", [["Limit", "At least `1`."]]],
+      ["Returns", [[null, "The [`Page<T>`](ref)."]]],
     ]);
   });
 

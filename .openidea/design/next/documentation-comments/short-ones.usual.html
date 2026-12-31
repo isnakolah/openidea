@@ -1,0 +1,31 @@
+<div class="docread__ed">
+  <div class="docread__stack">
+    <div>
+      <div class="docread__doc">
+        <p>How many orders a customer can have open at once.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public const int</span> <span class="docread__member">MaxOpen</span> = <span class="docread__num">20</span>;</div>
+    </div>
+    <div>
+      <div class="docread__doc">
+        <p>When it was sent, <code class="docread__k">null</code> until then.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public</span> DateTime? <span class="docread__member">SentAt</span> { <span class="docread__k">get</span>; }</div>
+    </div>
+    <div>
+      <div class="docread__doc">
+        <div class="docread__facts docread__facts-first">
+          <span class="docread__label docread__good">Returns</span>
+          <span class="docread__wide docread__v"><code class="docread__k">true</code> when every item is in stock.</span>
+        </div>
+      </div>
+      <div class="docread__src"><span class="docread__k">public bool</span> <span class="docread__f">CanSend</span>()</div>
+    </div>
+    <div>
+      <div class="docread__doc">
+        <p>The orders of <code class="docread__param">customer</code>, newest first.</p>
+      </div>
+      <div class="docread__src"><span class="docread__k">public</span> IEnumerable&lt;Order&gt; <span class="docread__f">Of</span>(Customer customer)</div>
+    </div>
+  </div>
+</div>

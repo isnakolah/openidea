@@ -1,0 +1,186 @@
+<div>
+  <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+    <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+      <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__closable" style="--tab-tint-strength: var(--file-tint-strength);">
+        <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+          <svg class="icons__icon src-ui-Tabs__tabIcon" data-icon="file-csharp" aria-hidden="true" height="14" width="14"></svg>
+          <span class="src-ui-Tabs__tabLabel">OrderService.cs</span>
+        </button>
+        <span class="src-ui-Tabs__closeSlot">
+          <button class="Button__iconButton Button__is-small Button__closeButton src-ui-Tabs__close" aria-label="Close Tab" title="" type="button">
+            <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+            <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+        </span>
+      </div>
+    </div>
+    <div class="src-ui-Tabs__trailing">
+      <div class="view-EditorArea__tabActions">
+        <button class="Button__iconButton Button__is-small" aria-label="Split Right" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="split" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Tab Actions" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="docread__ed">
+    <div class="docread__ln">
+      <span class="docread__no">7</span>
+      <div class="docread__src"><span class="docread__k">namespace</span> Acme.Orders;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">8</span>
+      <div class="docread__src">&nbsp;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no"></span>
+      <div>
+        <div class="docread__doc">
+          <div class="docread__title">Orders of a shop</div>
+          <p>Prices and places the orders of one shop. Safe to share between requests.</p>
+          <div class="docread__facts docread__facts-first"><span class="docread__label">Type params</span><span class="docread__name"><code class="docread__param">TStore</code></span><span class="docread__v">Where orders are kept, such as <a><code>SqlOrderStore</code></a>.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">13</span>
+      <div class="docread__src"><span class="docread__k">public sealed class</span> OrderService&lt;TStore&gt; : IOrderService</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">14</span>
+      <div class="docread__src">{</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no"></span>
+      <div class="docread__in">
+        <div class="docread__doc">
+          <p>How many orders a customer can have open at once.</p>
+        </div>
+      </div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">16</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">private const int</span> <span class="docread__member">MaxOpen</span> = <span class="docread__num">20</span>;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">17</span>
+      <div class="docread__src">&nbsp;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no"></span>
+      <div class="docread__in">
+        <div class="docread__doc">
+          <div class="docread__title">Add an order to a shop</div>
+          <p>Creates the order with the customer’s own address and an optional discount. It starts as a draft: confirm it with <a><code>OrderConfirmCommand</code></a>.</p>
+          <div class="docread__facts docread__facts-first">
+            <span class="docread__label">Params</span>
+            <span class="docread__name"><code class="docread__param">shopId</code></span>
+            <span class="docread__v">The shop it is placed in.</span>
+            <span class="docread__name"><code class="docread__param">discount</code></span>
+            <span class="docread__v">Off the full price, <code class="docread__k">null</code> for none.</span>
+          </div>
+          <div class="docread__facts"><span class="docread__label">Responses</span><span class="docread__name"><code class="docread__good">201</code></span><span class="docread__v">The order, with its URL in <code>Location</code>.</span><span class="docread__name"><code class="docread__warn">403</code></span><span class="docread__v">Not a member of the shop, or an admin.</span><span class="docread__name"><code class="docread__warn">404</code></span><span class="docread__v">Another shop, as one that doesn’t exist.</span><span class="docread__name"><code class="docread__bad">500</code></span><span class="docread__v">The payment service gave no answer.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">27</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;[<span class="docread__ann">HttpPost</span>(<span class="docread__str">"/shops/{shopId}/orders"</span>)]</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">28</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">public async</span> Task&lt;Order&gt; <span class="docread__f">Add</span>(Guid shopId, <span class="docread__k">decimal</span>? discount)</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">29</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;{</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">30</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">var</span> order = Order.<span class="docread__f">Draft</span>(shopId, discount);</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">31</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">await</span> _store.<span class="docread__f">Save</span>(order);</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">32</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">return</span> order;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">33</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;}</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">34</span>
+      <div class="docread__src">&nbsp;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no"></span>
+      <div class="docread__in">
+        <div class="docread__doc">
+          <p>The price after the discount.</p>
+          <div class="docread__facts docread__facts-first">
+            <span class="docread__label">Params</span>
+            <span class="docread__name"><code class="docread__param">price</code></span>
+            <span class="docread__v">The full price.</span>
+          </div>
+          <div class="docread__facts"><span class="docread__label docread__good">Returns</span><span class="docread__wide docread__v">What the customer pays.</span></div>
+          <div class="docread__from">From <a>IOrderService.Total</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">36</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">public decimal</span> <span class="docread__f">Total</span>(<span class="docread__k">decimal</span> price)</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">37</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;{</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">38</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">return</span> <span class="docread__f">Round</span>(price * <span class="docread__num">0.9m</span>);</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">39</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;}</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">40</span>
+      <div class="docread__src">&nbsp;</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no"></span>
+      <div class="docread__in">
+        <div class="docread__doc docread__bar-warn">
+          <div class="docread__know">
+            <div class="docread__must docread__must-warn">
+              <svg class="icons__icon" data-icon="warning" aria-hidden="true" height="16" width="16"></svg>
+              <div>
+                <div class="docread__kind docread__warn">Deprecated</div>
+                <span class="docread__first">
+                  Use
+                  <a><code>SendByEmail</code></a>
+                  instead.
+                </span>
+                The postal service ends in March.
+              </div>
+            </div>
+          </div>
+          <p>Prints the receipt and hands it to the post.</p>
+        </div>
+      </div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">43</span>
+      <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">public</span> Task <span class="docread__f docread__old">SendByPost</span>(Receipt receipt) =&gt; _post.<span class="docread__f">Send</span>(receipt);</div>
+    </div>
+    <div class="docread__ln">
+      <span class="docread__no">44</span>
+      <div class="docread__src">}</div>
+    </div>
+  </div>
+</div>

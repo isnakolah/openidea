@@ -26854,5 +26854,7 @@
   "Not reached": "未执行到",
   "Inherited documentation": "继承的文档",
   "Nothing is written in": "此处没有文档：",
-  "Test output": "测试输出"
+  "Test output": "测试输出",
+  "Remarks": "说明",
+  "Experimental": "实验性"
 }

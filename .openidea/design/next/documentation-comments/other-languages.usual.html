@@ -1,0 +1,39 @@
+<div class="docread__ed">
+  <div class="docread__stack">
+    <div>
+      <div class="docread__doc">
+        <p>Formats an amount for the reader’s own country.</p>
+        <div class="docread__facts docread__facts-first"><span class="docread__label">Params</span><span class="docread__name"><code class="docread__param">amount</code></span><span class="docread__v">In cents, so <code class="docread__num">1250</code> is 12.50.</span><span class="docread__name"><code class="docread__param">currency</code></span><span class="docread__v">Such as <code class="docread__str">"KES"</code>.</span></div>
+        <div class="docread__facts"><span class="docread__label docread__good">Returns</span><span class="docread__wide docread__v">The text to show.</span></div>
+      </div>
+      <div class="docread__src"><span class="docread__k">export function</span> <span class="docread__f">formatMoney</span>(amount: number, currency: string): string</div>
+    </div>
+    <div>
+      <div class="docread__doc">
+        <p>Reserves the items of an order.</p>
+        <div class="docread__facts docread__facts-first">
+          <span class="docread__label docread__bad">Throws</span>
+          <span class="docread__name"><code class="docread__typ">OutOfStockException</code></span>
+          <span class="docread__v">One of them is gone.</span>
+        </div>
+        <div class="docread__facts"><span class="docread__label">Since</span><span class="docread__wide docread__v">2.1</span></div>
+      </div>
+      <div class="docread__src"><span class="docread__k">public void</span> <span class="docread__f">reserve</span>(Order order) <span class="docread__k">throws</span> OutOfStockException</div>
+    </div>
+    <div>
+      <div class="docread__doc">
+        <p>Reads the orders of one day.</p>
+        <div class="docread__facts docread__facts-first">
+          <span class="docread__label">Params</span>
+          <span class="docread__name"><code class="docread__param">day</code></span>
+          <span class="docread__v">In the shop’s time zone.</span>
+        </div>
+        <div class="docread__facts">
+          <span class="docread__label docread__good">Returns</span>
+          <span class="docread__wide docread__v">The orders, oldest first.</span>
+        </div>
+      </div>
+      <div class="docread__src"><span class="docread__k">def</span> <span class="docread__f">orders_of</span>(day: date) -&gt; list[Order]:</div>
+    </div>
+  </div>
+</div>

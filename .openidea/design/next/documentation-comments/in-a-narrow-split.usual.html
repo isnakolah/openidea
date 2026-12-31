@@ -1,0 +1,17 @@
+<div class="docread__ed docread__narrow">
+  <div class="docread__doc">
+    <div class="docread__title">Add an order to a shop</div>
+    <p>Creates the order with the customer’s own address and an optional discount. It starts as a draft: confirm it with <a><code>OrderConfirmCommand</code></a>.</p>
+    <div class="docread__facts docread__facts-first">
+      <span class="docread__label">Params</span>
+      <span class="docread__name"><code class="docread__param">shopId</code></span>
+      <span class="docread__v">The shop it is placed in.</span>
+      <span class="docread__name"><code class="docread__param">discount</code></span>
+      <span class="docread__v">Off the full price, <code class="docread__k">null</code> for none.</span>
+    </div>
+    <div class="docread__facts"><span class="docread__label">Responses</span><span class="docread__name"><code class="docread__good">201</code></span><span class="docread__v">The order, with its URL in <code>Location</code>.</span><span class="docread__name"><code class="docread__warn">403</code></span><span class="docread__v">Not a member of the shop, or an admin.</span><span class="docread__name"><code class="docread__warn">404</code></span><span class="docread__v">Another shop, as one that doesn’t exist.</span><span class="docread__name"><code class="docread__bad">500</code></span><span class="docread__v">The payment service gave no answer.</span></div>
+  </div>
+  <div class="docread__src"><span class="docread__k">public async</span> Task&lt;Order&gt; <span class="docread__f">Add</span>(</div>
+  <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;Guid shopId,</div>
+  <div class="docread__src">&nbsp;&nbsp;&nbsp;&nbsp;<span class="docread__k">decimal</span>? discount)</div>
+</div>

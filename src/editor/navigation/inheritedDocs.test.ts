@@ -42,7 +42,7 @@ it("shows the inherited comment after the comment's own words, and where it is f
     });
     return () => {};
   });
-  expect(dom!.textContent!.replace(/\n/g, "")).toBe("Rounds.The price.Returns:A total.From IOrderService.Total");
+  expect(dom!.textContent!.replace(/\n/g, "")).toBe("Rounds.The price.ReturnsA total.From IOrderService.Total");
   dom!.querySelector<HTMLElement>(".cm-openidea-renderedDocFrom a")!.click();
   expect(follow).toHaveBeenCalledWith(null);
 });

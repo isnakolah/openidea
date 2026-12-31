@@ -199,11 +199,11 @@ describe("renderDoc", () => {
     );
     expect(doc?.sections.map((s) => [s.title, s.translate])).toEqual([
       ["Properties", true],
-      ["Examples", true],
+      ["Example", true],
       ["@hide", false],
       ["@custom", false],
     ]);
-    expect(doc?.sections[1]?.rows[0]?.html).toBe("add(1, 2)");
+    expect(doc?.sections[1]?.rows[0]?.html).toBe("<pre><code>add(1, 2)</code></pre>");
     expect(doc?.sections[3]?.rows[0]?.html).toBe("it");
   });
 

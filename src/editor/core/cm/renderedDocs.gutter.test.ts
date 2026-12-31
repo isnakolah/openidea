@@ -225,12 +225,12 @@ it("does not flip a comment with nothing to render, nor give it an icon", async 
 
 it("draws the section titles and tooltips again in a new UI language", async () => {
   const v = open(true);
-  const title = () => v.dom.querySelector(".cm-openidea-renderedDocSections dt")?.textContent;
-  expect(title()).toBe("Params:");
+  const title = () => v.dom.querySelector(".cm-openidea-renderedDocLabel")?.textContent;
+  expect(title()).toBe("Params");
   await act(async () =>
     useI18n.setState({ locale: "zh", texts: { Params: "参数", "Toggle Rendered View": "切换渲染视图" } }),
   );
-  expect(title()).toBe("参数:");
+  expect(title()).toBe("参数");
   await hover(v, 1);
   expect(toggles(v)[0]?.getAttribute("aria-label")).toBe("切换渲染视图");
 });
@@ -263,7 +263,9 @@ it("reflows the rendered text, so the source's line breaks do not carry over", (
 
 it("gives a {@link} the link colour, over the code colour", () => {
   open(true);
-  expect(themeRule(".cm-openidea-renderedDoc code.cm-openidea-docLink")?.color).toBe("var(--accent)");
+  expect(themeRule(".cm-openidea-renderedDoc code.cm-openidea-docLink")?.color).toBe(
+    "color-mix(in oklab, var(--link) 60%, var(--fg-secondary))",
+  );
 });
 
 it("wraps the rendered text at the visible width, not the longest line's", () => {

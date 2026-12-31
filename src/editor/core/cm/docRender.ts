@@ -30,14 +30,14 @@ export interface DocComment {
 }
 
 /**
- * Block tags given their own section, in the order IDEA lists them. Named tags start
+ * Block tags given their own section, in the order they are shown. Named tags start
  * with what they document (`@param name`, `@throws Type`). Any other tag still shows,
  * after these, under its own name.
  */
 const BLOCK_SECTIONS: Array<{ tag: string; title: string; named: boolean }> = [
-  { tag: "param", title: "Params", named: true },
   { tag: "tparam", title: "Type params", named: true },
   { tag: "template", title: "Type params", named: true },
+  { tag: "param", title: "Params", named: true },
   { tag: "property", title: "Properties", named: true },
   { tag: "receiver", title: "Receiver", named: false },
   { tag: "constructor", title: "Constructor", named: false },
@@ -45,17 +45,25 @@ const BLOCK_SECTIONS: Array<{ tag: string; title: string; named: boolean }> = [
   { tag: "returns", title: "Returns", named: false },
   { tag: "throws", title: "Throws", named: true },
   { tag: "exception", title: "Throws", named: true },
-  { tag: "see", title: "See also", named: false },
-  { tag: "since", title: "Since", named: false },
-  { tag: "author", title: "Author", named: false },
-  { tag: "version", title: "Version", named: false },
-  { tag: "deprecated", title: "Deprecated", named: false },
+  { tag: "example", title: "Example", named: false },
+  { tag: "sample", title: "Samples", named: false },
+  { tag: "note", title: "Note", named: false },
   { tag: "apiNote", title: "API Note", named: false },
   { tag: "implSpec", title: "Implementation Requirements", named: false },
   { tag: "implNote", title: "Implementation Note", named: false },
-  { tag: "example", title: "Examples", named: false },
-  { tag: "sample", title: "Samples", named: false },
+  { tag: "since", title: "Since", named: false },
+  { tag: "author", title: "Author", named: false },
+  { tag: "version", title: "Version", named: false },
+  { tag: "see", title: "See also", named: false },
 ];
+
+/** Tags the reader must know of before the description. */
+const ALERT_TAGS = new Map<string, DocAlert["kind"]>([
+  ["deprecated", "deprecated"],
+  ["warning", "warning"],
+  ["experimental", "experimental"],
+  ["beta", "experimental"],
+]);
 
 const SECTION_BY_TAG = new Map(BLOCK_SECTIONS.map((s) => [s.tag, s]));
 
@@ -350,11 +358,22 @@ export function restoreInlineTags(html: string, tags: string[]): string {
   return template.innerHTML;
 }
 
+export interface DocAlert {
+  kind: "deprecated" | "warning" | "experimental";
+  html: string;
+}
+
 export interface RenderedDoc {
+  /** What the reader must know first. */
+  alerts?: DocAlert[];
   /** The opening line of a comment that goes on to say more, as HTML, when the comment marks it as such. */
   summary?: string;
   /** The description, as HTML. */
   description: string;
+  /** What follows the description under its own heading, as HTML. */
+  remarks?: string;
+  /** Parameters the comment's text names, besides those its sections document. */
+  names?: string[];
   /**
    * One entry per block-tag section: those of `BLOCK_SECTIONS` in its order, then any
    * other tag in the order it comes, titled by the tag as written (`@hide`), which is
@@ -363,7 +382,13 @@ export interface RenderedDoc {
   sections: Array<{
     title: string;
     translate: boolean;
-    rows: Array<{ name: string | null; type: string | null; html: string }>;
+    rows: Array<{
+      name: string | null;
+      /** Where the name links to. */
+      href?: string;
+      type: string | null;
+      html: string;
+    }>;
   }>;
 }
 
@@ -376,6 +401,12 @@ export function hasContent(comment: string, style: DocStyle): boolean {
   const { description, tags } = splitBody(stripMarkers(comment, style));
   return description.trim() !== "" || tags.length > 0;
 }
+
+/** An `@example` is code, as JSDoc has it, unless it marks its code itself. */
+const isBareCode = (text: string) =>
+  text.trim() !== "" && !/```|~~~|<(?:pre|code|p|caption|br|b|i)\b|\{@|\n\s*\n {4}/i.test(text);
+
+const codeBlock = (text: string) => `<pre><code>${escapeHtml(text)}</code></pre>`;
 
 /**
  * Renders `comment` with `markdown`, the Markdown-to-safe-HTML function (so this
@@ -391,7 +422,19 @@ export function renderDoc(comment: string, style: DocStyle, markdown: (md: strin
   };
   const descriptionHtml = render(description);
   const sections: RenderedDoc["sections"] = [];
-  const row = (t: BlockTag) => ({ name: t.name, type: t.type, html: render(t.text) });
+  const row = (t: BlockTag) => ({
+    name: t.name,
+    type: t.type,
+    html: t.tag === "example" && isBareCode(t.text) ? codeBlock(t.text) : render(t.text),
+  });
+  const alerts = tags.flatMap((t) => {
+    const kind = ALERT_TAGS.get(t.tag);
+    return kind ? [{ kind, html: render(t.text) }] : [];
+  });
+  const remarks = tags
+    .filter((t) => t.tag === "remarks")
+    .map((t) => render(t.text))
+    .join("");
   for (const section of BLOCK_SECTIONS) {
     const rows = tags.filter((t) => t.tag === section.tag).map(row);
     if (!rows.length) continue;
@@ -401,12 +444,18 @@ export function renderDoc(comment: string, style: DocStyle, markdown: (md: strin
     else sections.push({ title: section.title, translate: true, rows });
   }
   for (const t of tags) {
-    if (SECTION_BY_TAG.has(t.tag)) continue;
+    if (SECTION_BY_TAG.has(t.tag) || ALERT_TAGS.has(t.tag) || t.tag === "remarks") continue;
     const title = `@${t.tag}`;
     const existing = sections.find((s) => !s.translate && s.title === title);
     if (existing) existing.rows.push(row(t));
     else sections.push({ title, translate: false, rows: [row(t)] });
   }
-  if (!descriptionHtml && !sections.length) return null;
-  return { description: descriptionHtml, sections };
+  if (!descriptionHtml && !tags.length) return null;
+  return {
+    alerts,
+    // Remarks are headed only when they follow something.
+    description: descriptionHtml || remarks,
+    remarks: descriptionHtml ? remarks : "",
+    sections,
+  };
 }

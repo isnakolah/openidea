@@ -11,6 +11,8 @@ interface Source {
   lines: readonly string[];
   /** The link to the name spelled at `col` of `lines[line]`. */
   refHref: (line: number, col: number) => string;
+  /** For the rendered view: notes as Markdown alerts, and an example's code always as a block. */
+  rendered?: boolean;
 }
 
 /** A name in documentation: `Page{T}.Data` is how XML spells `Page<T>.Data`. */
@@ -77,7 +79,17 @@ const indentRest = (text: string) => text.replace(/\n(?=[^\n])/g, "\n  ");
 const BLOCK_TAGS = new Set(["para", "p", "list", "ul", "ol", "example", "div", "note"]);
 
 class Renderer {
-  constructor(private readonly refs: ReadonlyMap<Element, string>) {}
+  constructor(
+    private readonly refs: ReadonlyMap<Element, string>,
+    private readonly rendered = false,
+  ) {}
+
+  /** A `<note>` as a Markdown alert. */
+  note(el: Element): string {
+    const kind = /^(?:warning|caution)$/i.test(el.getAttribute("type") ?? "") ? "WARNING" : "NOTE";
+    const said = this.blocks(el).join("\n\n");
+    return said && `> [!${kind}]\n>\n${said.replace(/^/gm, "> ")}`;
+  }
 
   /** The blocks of `node`: paragraphs, lists, code. */
   blocks(node: Element): string[] {
@@ -104,12 +116,17 @@ class Renderer {
       if (child.nodeType !== Node.ELEMENT_NODE) continue;
       const el = child as Element;
       const tag = el.localName.toLowerCase();
-      if (tag === "code" && (el.textContent ?? "").trim().includes("\n")) {
+      const code = tag === "code" ? (el.textContent ?? "").trim() : "";
+      const parent = node.localName;
+      if (code.includes("\n") || (code && this.rendered && parent === "example")) {
         flush();
         out.push(this.example(el));
       } else if (tag === "list" || tag === "ul" || tag === "ol") {
         flush();
         out.push(this.list(el, tag));
+      } else if (this.rendered && tag === "note" && (parent === "summary" || parent === "remarks")) {
+        flush();
+        out.push(this.note(el));
       } else if (BLOCK_TAGS.has(tag)) {
         flush();
         out.push(...this.blocks(el));
@@ -234,6 +251,8 @@ export interface XmlDocParts {
   summary: string;
   /** Remarks, examples and text outside any tag. */
   details: string;
+  /** The same, each apart; `summary` by its blocks. */
+  prose: { summary: string[]; loose: string; remarks: string; examples: string[] };
   sections: XmlDocSection[];
   /** What `<param name>` says of each parameter. */
   params: ReadonlyMap<string, string>;
@@ -260,7 +279,7 @@ export function xmlDocSays(lines: readonly string[]): boolean {
 }
 
 /** One row as a line of Markdown: `head — text`. */
-export const xmlDocRow = ({ head, text }: XmlDocRow) => [head, text].filter(Boolean).join(" — ");
+const xmlDocRow = ({ head, text }: XmlDocRow) => [head, text].filter(Boolean).join(" — ");
 
 /** The comment's parts; null when it can't be read here, and the server's answer is better. */
 export function xmlDocParts(source: Source): XmlDocParts | null {
@@ -269,7 +288,7 @@ export function xmlDocParts(source: Source): XmlDocParts | null {
   const xml = new DOMParser().parseFromString(`<doc>${text}</doc>`, "text/xml");
   if (xml.getElementsByTagName("parsererror").length) return null;
   const root = xml.documentElement;
-  const render = new Renderer(crefLinks(source, root));
+  const render = new Renderer(crefLinks(source, root), source.rendered);
 
   const top = [...root.children];
   const named = (tag: string) => top.filter((el) => el.localName === tag);
@@ -306,9 +325,16 @@ export function xmlDocParts(source: Source): XmlDocParts | null {
     },
     { title: "See also", rows: named("seealso").map((el) => ({ head: render.reference(el), text: "" })) },
   ];
+  const notes = source.rendered ? named("note").map((el) => render.note(el)) : [];
   const parts: XmlDocParts = {
     summary: prose("summary"),
-    details: [joined(loose), prose("remarks"), prose("example")].filter(Boolean).join("\n\n"),
+    details: [joined(loose), ...notes, prose("remarks"), prose("example")].filter(Boolean).join("\n\n"),
+    prose: {
+      summary: named("summary").flatMap((el) => render.blocks(el)),
+      loose: [joined(loose), ...notes].filter(Boolean).join("\n\n"),
+      remarks: prose("remarks"),
+      examples: named("example").map(joined).filter(Boolean),
+    },
     sections: sections
       .map((section) => ({ ...section, rows: section.rows.filter((row) => row.head || row.text) }))
       .filter((section) => section.rows.length),

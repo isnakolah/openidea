@@ -3,7 +3,7 @@
  * HTML: a browser shows nothing for `<see cref="Page{T}.Data"/>`, which leaves holes in the
  * sentence, so they are read as the XML they are (`xmlDoc.ts`, as the documentation popups do).
  */
-import { isXmlDoc, xmlDocParts, xmlDocRow, xmlDocSays, type XmlDocSection } from "@/editor/lsp/semantic/csharp/xmlDoc";
+import { isXmlDoc, xmlDocParts, xmlDocSays, type XmlDocSection } from "@/editor/lsp/semantic/csharp/xmlDoc";
 import type { DocStyle, RenderedDoc } from "./docRender";
 
 const REF = "#doc-ref:";
@@ -32,6 +32,15 @@ export function xmlDocContent(comment: string, style: DocStyle): boolean | null 
   return isXmlDoc(lines) ? xmlDocSays(lines) : null;
 }
 
+/** A row's name, a code span or a link of one. */
+function headName(head: string): { name: string | null; href?: string } {
+  const m = /^\[?(`+) ?(.+?) ?\1(?:\]\((.+)\))?$/.exec(head);
+  return { name: m?.[2] ?? (head || null), href: m?.[3] };
+}
+
+/** A block that can stand as the title: a paragraph, not an alert, a list, a table or code. */
+const isParagraph = (block: string) => !/^(?:>|\||`{3}|- |\d+\. )/.test(block);
+
 /** XML that does not parse still shows its references, as the names they are. */
 const namedReferences = (comment: string) =>
   comment.replace(
@@ -48,16 +57,40 @@ export function renderXmlDoc(
   const lines = comment.split("\n");
   const starts: number[] = [];
   lines.reduce((at, line) => (starts.push(at), at + line.length + 1), 0);
-  const doc = xmlDocParts({ lines, refHref: refHref ?? ((line, col) => `${REF}${starts[line]! + col}`) });
+  const doc = xmlDocParts({
+    lines,
+    rendered: true,
+    refHref: refHref ?? ((line, col) => `${REF}${starts[line]! + col}`),
+  });
   if (!doc) return namedReferences(comment);
-  const { summary, details } = doc;
-  return {
-    summary: summary && details ? markdown(summary) : undefined,
-    description: summary || details ? markdown(details || summary) : "",
-    sections: doc.sections.map(({ title, rows }) => ({
-      title: TITLES[title],
+  const { summary, loose, remarks, examples } = doc.prose;
+  // A comment that says more than its summary is titled by the summary's first paragraph.
+  const titled = doc.details && summary[0] && isParagraph(summary[0]);
+  const before = [...summary.slice(titled ? 1 : 0), loose].filter(Boolean).join("\n\n");
+  const render = (md: string) => (md ? markdown(md) : "");
+  const sections: RenderedDoc["sections"] = doc.sections.map(({ title, rows }) => ({
+    title: TITLES[title],
+    translate: true,
+    rows: rows.map(({ head, text }) =>
+      title === "See also"
+        ? { name: null, type: null, html: render(head) }
+        : { ...headName(head), type: null, html: render(text) },
+    ),
+  }));
+  if (examples.length) {
+    const seeAlso = sections.findIndex((s) => s.title === TITLES["See also"]);
+    sections.splice(seeAlso < 0 ? sections.length : seeAlso, 0, {
+      title: "Example",
       translate: true,
-      rows: rows.map((row) => ({ name: null, type: null, html: markdown(xmlDocRow(row)) })),
-    })),
+      rows: examples.map((md) => ({ name: null, type: null, html: render(md) })),
+    });
+  }
+  return {
+    summary: titled ? markdown(summary[0]!) : undefined,
+    // Remarks are headed only when they follow more than a title.
+    description: render(before || remarks),
+    remarks: before ? render(remarks) : "",
+    names: [...comment.matchAll(/<(?:type)?paramref\b[^<>]*?\bname\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]!),
+    sections,
   };
 }

@@ -1,0 +1,20 @@
+<div class="docread__ed">
+  <div class="docread__doc">
+    <div class="docread__title">The price after the discount</div>
+    <p>Rounds to two decimals, the same way as <a><code>Invoice.Total</code></a>.</p>
+    <div class="docread__facts docread__facts-first"><span class="docread__label">Params</span><span class="docread__name"><code class="docread__param">price</code></span><span class="docread__v">The full price, above <code class="docread__num">0</code>.</span><span class="docread__name"><code class="docread__param">code</code></span><span class="docread__v">A discount code of the shop.</span></div>
+    <div class="docread__facts"><span class="docread__label docread__good">Returns</span><span class="docread__wide docread__v">What the customer pays, never below <code class="docread__num">0</code>.</span></div>
+    <div class="docread__facts">
+      <span class="docread__label docread__bad">Throws</span>
+      <span class="docread__name"><code class="docread__typ">ArgumentException</code></span>
+      <span class="docread__v"><code class="docread__param">price</code> is negative.</span>
+      <span class="docread__name"><code class="docread__typ">ExpiredException</code></span>
+      <span class="docread__v"><code class="docread__param">code</code> is no longer valid.</span>
+    </div>
+    <div class="docread__facts">
+      <span class="docread__label">Example</span>
+      <div class="docread__code docread__wide"><span class="docread__k">var</span> total = service.<span class="docread__f">Total</span>(<span class="docread__num">100m</span>, <span class="docread__str">"SPRING"</span>);&nbsp;&nbsp;<span class="docread__quiet">// 90</span></div>
+    </div>
+  </div>
+  <div class="docread__src"><span class="docread__k">public decimal</span> <span class="docread__f">Total</span>(<span class="docread__k">decimal</span> price, <span class="docread__k">string</span> code)</div>
+</div>
