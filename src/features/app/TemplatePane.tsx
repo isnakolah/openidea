@@ -632,7 +632,6 @@ export function TemplatePane({
       title={preset?.title ?? generator?.name ?? (moduleRoot ? "New Module" : "New Project")}
       about={xcode ? `${tx(APPLE_PLATFORMS.find((p) => p.id === platform)?.label ?? "")} · ${about ?? ""}` : about}
     >
-      {/* MERGE-DESIGN(M11-W1): upstream's SSH host choice for a new project, placed above Name. */}
       {standalone && !joins && (configs.length > 0 || ssh) && (
         <PaneRow label="Create in:" htmlFor="np-host">
           <Select
