@@ -116,6 +116,11 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2) var(--space-2);
 }
+/* Open conversations over the shown one (M11-A1). */
+.tabs {
+  flex: none;
+  border-top: 1px solid var(--border);
+}
 .lower {
   position: relative;
   flex: 1;

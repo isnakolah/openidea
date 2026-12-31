@@ -18,7 +18,7 @@ import {
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { Button, EmptyState, Icon, Popup, SearchField, SegmentedControl, Spinner, type TreeHandle } from "@/ui";
+import { Button, EmptyState, Icon, Popup, SearchField, SegmentedControl, Spinner, Tabs, type TreeHandle } from "@/ui";
 import { PaneShownProvider } from "@/ui/paneShown";
 import {
   agentRecipients,
@@ -47,6 +47,7 @@ import { AgentList, FinishedLine, shownRows } from "./AgentList";
 import { AgentRowBody } from "./AgentRowBody";
 import { isExternalRow } from "./keys";
 import { NewMessage } from "./NewMessage";
+import { closeTab, withShown } from "./openTabs";
 import { externalNow } from "./ownSource";
 import { closeAgentSearch, matchingRows, openAgentSearch, useAgentsWindow } from "./windowState";
 import styles from "./AgentsWindow.module.css";
@@ -418,6 +419,19 @@ function useKept(shown: string | null, rows: readonly AgentRow[]): string[] {
   );
 }
 
+/** The conversations open as tabs, and closing one; the shown one is added when it is new. */
+function useOpenTabs(shown: string | null, rows: readonly AgentRow[]): [string[], (key: string) => void] {
+  const [tabs, setTabs] = useState<readonly string[]>([]);
+  const next = withShown(tabs, shown, (key) => rows.some((r) => r.key === key));
+  if (next.length !== tabs.length || next.some((key, i) => key !== tabs[i])) setTabs(next);
+  const close = (key: string) => {
+    const closed = closeTab(next, key, shown);
+    setTabs(closed.tabs);
+    if (closed.next !== null) pickAgent(closed.next);
+  };
+  return [next, close];
+}
+
 export function AgentsWindow() {
   useAutomationsSync();
   useWorkStatusSync();
@@ -453,6 +467,7 @@ export function AgentsWindow() {
   // The list answers at once; a long conversation follows when it is ready.
   const shown = conversationRow(useDeferredValue(picked));
   const kept = useKept(shown, rows);
+  const [tabs, closeConversation] = useOpenTabs(writing ? null : conversationRow(picked), rows);
   const typed = query.trim() !== "";
   const listed = useMemo(
     () => (typed ? matchingRows(rows, query, items) : shownRows(rows, finished, picked)),
@@ -538,6 +553,22 @@ export function AgentsWindow() {
           )}
           {!typed && <FinishedLine rows={rows} />}
         </div>
+      )}
+      {!whole && !writing && tabs.length > 1 && (
+        <Tabs
+          variant="compact"
+          className={styles.tabs}
+          aria-label={tx("Open conversations")}
+          items={tabs.map((key) => ({
+            id: key,
+            label: rows.find((r) => r.key === key)?.title ?? agentSourceOf(key)?.tabTitle(key) ?? key,
+            verbatim: true,
+            closable: true,
+          }))}
+          activeId={conversationRow(picked)}
+          onSelect={open}
+          onClose={closeConversation}
+        />
       )}
       <div className={clsx(styles.lower, (whole ? asking.length > 0 : rows.length > 0) && styles.divided)}>
         {writing && <NewMessage />}

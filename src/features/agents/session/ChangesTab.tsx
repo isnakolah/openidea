@@ -722,7 +722,6 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
   const leadRef = useRef<ChangeRow | null>(null);
   const busy = task.status === "starting" || task.status === "running";
   const section = useRef<HTMLElement>(null);
-  // MERGE-DESIGN(M11-A3): upstream's per-file Keep and Rollback on the diff headers.
   const { kept, folded, fileActions, mark } = useFileAnswers({
     task: taskId,
     on: !isWorktree,
