@@ -236,7 +236,8 @@ for (const extension of ["md", "txt"]) {
         oldText: `${paragraph("все еще")}\n`,
       },
     ]);
-    const editor = page.locator(".cm-editor");
+    // The first: an editor prepared in advance, never shown, may follow it.
+    const editor = page.locator(".cm-editor").first();
     await expect(editor.locator(".cm-content")).toBeVisible();
     await page.evaluate(async () => {
       const actions = "/src/platform/actions.ts";

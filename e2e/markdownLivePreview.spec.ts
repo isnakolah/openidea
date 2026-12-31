@@ -62,6 +62,17 @@ async function openSample(page: Page, sample: string) {
   }, sample);
 }
 
+/** Settings › Editor › Reading off for Markdown: Preview Only has the type and width of the other views. */
+async function plainPreview(page: Page) {
+  await page.evaluate(async () => {
+    const store = "/src/platform/project.ts";
+    const { useProject } = await import(/* @vite-ignore */ store);
+    const { settings } = useProject.getState();
+    const editor = { ...settings?.editor, reading: { useForMarkdown: false } };
+    useProject.setState({ settings: { ...settings, editor } as never });
+  });
+}
+
 test("supports strictly Markdown-compatible TipTap WYSIWYG in-place editing", async ({ workbench: page }) => {
   await openSample(page, LIVE_SAMPLE);
 
@@ -256,6 +267,7 @@ test("matches Preview Only typography and block styling in Live Preview", async 
     "",
   ].join("\n");
 
+  await plainPreview(page);
   await openSample(page, sample);
 
   const measure = async (rootSelector: string) =>
@@ -548,6 +560,7 @@ test("balances wide Markdown table columns in Preview Only and Live Preview", as
     "",
   ].join("\n");
 
+  await plainPreview(page);
   await openSample(page, sample);
 
   const measure = (rootSelector: string) =>
@@ -641,6 +654,7 @@ test("drags table column borders to resize across Preview Only, Split, and Live 
     "",
   ].join("\n");
 
+  await plainPreview(page);
   await openSample(page, sample);
 
   const measureCols = (rootSelector: string, index = 0) =>
