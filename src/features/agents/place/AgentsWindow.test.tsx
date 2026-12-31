@@ -548,3 +548,51 @@ describe("sessions other apps recorded", () => {
     expect(screen.queryByRole("menuitem", { name: /^Delete/ })).toBeNull();
   });
 });
+
+describe("open conversation tabs", () => {
+  const strip = () => screen.queryByRole("tablist", { name: "Open conversations" });
+  const tabs = () =>
+    within(strip()!)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent?.trim());
+
+  it("shows no tabs for one conversation, then the open ones in the order they were opened", async () => {
+    await setup();
+    press("two");
+    await screen.findByLabelText("Message two");
+    expect(strip()).toBeNull();
+    press("four");
+    press("one");
+    await screen.findByLabelText("Message one");
+    expect(tabs()).toEqual(["two", "four", "one"]);
+    expect(within(strip()!).getByRole("tab", { selected: true })).toHaveTextContent("one");
+  });
+
+  it("switches the conversation from a tab", async () => {
+    await setup();
+    press("two");
+    press("three");
+    await screen.findByLabelText("Message three");
+    fireEvent.click(within(strip()!).getByRole("tab", { name: /two/ }));
+    await waitFor(() => expect(shownChat()).toBe("session:two"));
+    expect(selected()).toEqual(["two"]);
+  });
+
+  it("shows the next tab when the shown one closes, and the last one stays", async () => {
+    await setup();
+    for (const id of ["one", "two", "three"]) press(id);
+    await screen.findByLabelText("Message three");
+    fireEvent.click(within(strip()!).getByRole("tab", { name: /two/ }));
+    await waitFor(() => expect(shownChat()).toBe("session:two"));
+    const close = (name: RegExp) =>
+      fireEvent.click(
+        within(within(strip()!).getByRole("tab", { name }).parentElement!).getByRole("button", { name: "Close Tab" }),
+      );
+    close(/two/);
+    await waitFor(() => expect(shownChat()).toBe("session:three"));
+    expect(tabs()).toEqual(["one", "three"]);
+    close(/one/);
+    await waitFor(() => expect(strip()).toBeNull());
+    expect(shownChat()).toBe("session:three");
+  });
+});
