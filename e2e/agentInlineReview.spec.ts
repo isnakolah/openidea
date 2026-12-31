@@ -745,6 +745,9 @@ for (const [name, path] of [
         registerEditorBanner({ id: "test.banner", useBanner: () => ({ text: "A banner over the file" }) });
       });
     }
+    // A request file opens as a form; its text, and the bar over it, are in Source.
+    const api = page.locator("[data-api-flow]");
+    if (path.endsWith(".http")) await api.getByRole("radio", { name: "Source" }).click();
     await expect(page.locator(".cm-content").first()).toBeVisible();
     await caretAt(page, 100, "center");
     const marked = path.endsWith(".http") ? "value_49 " : "value_98 ";
@@ -784,7 +787,11 @@ for (const [name, path] of [
     expect(boxes.overlaps).toBe(false);
     expect(boxes.first).toBe(true);
     expect(boxes.scroller).toBeGreaterThanOrEqual(boxes.panelsBottom - 1);
-    if (path.endsWith(".http")) expect(await page.locator(".cm-panels-top > *").count()).toBeGreaterThan(1);
+    if (path.endsWith(".http")) {
+      // The file's own bar is the head of its page, over the editor.
+      const head = (await api.getByRole("radiogroup", { name: "View" }).boundingBox())!;
+      expect(head.y + head.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+    }
     if (stacked) {
       const box = async (locator: Locator) => {
         await expect(locator).toBeVisible();
@@ -925,9 +932,12 @@ test("the change shortcuts work wherever the focus is, but in a terminal they ar
       await page.evaluate(async () => {
         const store = "/src/features/agents/storeState.ts";
         const { useAgents } = await import(/* @vite-ignore */ store);
-        useAgents.setState({ loaded: true, sessionLocation: "toolWindow" });
+        useAgents.setState({ loaded: true });
       });
-      await page.getByRole("button", { name: "New Task" }).first().click();
+      await page
+        .getByRole("group", { name: "Agents", exact: true })
+        .getByRole("button", { name: "New", exact: true })
+        .click();
       await page.locator("[data-agent-composer] .cm-content").first().click();
     },
   };

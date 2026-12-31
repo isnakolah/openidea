@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { chooseMarkdownView, expect, markdownViewButton, test } from "./fixtures";
 
 const PATH = "/dev/acme-api/large-preview.md";
 const SECTIONS = 300;
@@ -88,8 +88,8 @@ async function openLargePreview(page: Page) {
     },
     { path: PATH, source: DOCUMENT.source },
   );
-  await expect(page.getByRole("button", { name: "Editor Only", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Editor Only");
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await completePreview(preview);
   return preview;
@@ -298,7 +298,7 @@ test("large previews preserve table navigation and rebuild complete content afte
     const targetHeading = await preview.getByRole("heading", { name: "Section 147", exact: true }).elementHandle();
     expect(content).not.toBeNull();
     expect(targetHeading).not.toBeNull();
-    await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+    await chooseMarkdownView(page, "Editor Only");
     await expect(preview).toBeHidden();
     expect(await content!.evaluate((el) => el.isConnected)).toBe(false);
     expect(await targetHeading!.evaluate((el) => el.isConnected)).toBe(false);
@@ -306,7 +306,7 @@ test("large previews preserve table navigation and rebuild complete content afte
     expect(source.line).toBe(target.line);
     expect(source.text).toBe(DOCUMENT.source);
 
-    await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+    await chooseMarkdownView(page, "Preview Only");
     await completePreview(preview);
     // Large previews release their DOM when closed and rebuild all blocks on reopen.
     expect(await preview.evaluate((root, original) => root.firstElementChild === original, content)).toBe(false);

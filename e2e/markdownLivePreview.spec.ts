@@ -291,11 +291,11 @@ test("matches Preview Only typography and block styling in Live Preview", async 
       };
     });
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(page.getByRole("document", { name: "Markdown preview" }).locator("h1")).toBeVisible();
   const previewMetrics = await measure('[role="document"][aria-label="Markdown preview"]');
 
-  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Live Preview");
   await expect(page.locator("[data-markdown-rich-editor] h1")).toBeVisible();
   const liveMetrics = await measure('[data-markdown-rich-editor] [role="textbox"][aria-label="Rich Markdown editor"]');
 
@@ -341,10 +341,7 @@ test("retains the reading position when switching between Preview Only and Live 
 
   await openSample(page, sample);
 
-  const previewBtn = page.getByRole("button", { name: "Preview Only", exact: true });
-  const liveBtn = page.getByRole("button", { name: "Live Preview", exact: true });
-
-  await previewBtn.click();
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await expect(preview.getByRole("heading", { name: "Target Section" })).toBeVisible();
   await expect(preview).toHaveAttribute("aria-busy", "false");
@@ -371,7 +368,7 @@ test("retains the reading position when switching between Preview Only and Live 
     .toBeGreaterThan(0);
 
   // Preview Only -> Live Preview retains `## Target Section` at ~20px from top despite 10 taller code blocks above it.
-  await liveBtn.click();
+  await chooseMarkdownView(page, "Live Preview");
   const rich = page.locator("[data-markdown-rich-editor]");
   const richScroller = rich.locator('[class*="scroll"]').first();
   await expect(rich.getByRole("heading", { name: "Target Section" })).toBeVisible();
@@ -413,7 +410,7 @@ test("retains the reading position when switching between Preview Only and Live 
     .toBeLessThan(2);
 
   // Live Preview -> Preview Only retains `## Later Section` at ~20px from top.
-  await previewBtn.click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(preview.getByRole("heading", { name: "Later Section" })).toBeVisible();
   await expect
     .poll(() =>
@@ -475,13 +472,12 @@ test("keeps short code tokens intact and wraps long paths cleanly in Preview Onl
       };
     });
 
-  for (const [buttonName, rootSelector] of [
+  for (const [view, rootSelector] of [
     ["Preview Only", '[role="document"][aria-label="Markdown preview"]'],
     ["Live Preview", '[data-markdown-rich-editor] [role="textbox"][aria-label="Rich Markdown editor"]'],
   ] as const) {
-    const modeButton = page.getByRole("button", { name: buttonName, exact: true });
-    await modeButton.click();
-    await expect(modeButton).toHaveAttribute("aria-pressed", "true");
+    await chooseMarkdownView(page, view);
+    await expect(markdownViewButton(page)).toHaveAccessibleName(`Markdown view · ${view}`);
     await expect(page.locator(".cm-content")).toBeHidden();
     await expect(page.locator(rootSelector).locator("table")).toHaveCount(2);
 
@@ -490,7 +486,7 @@ test("keeps short code tokens intact and wraps long paths cleanly in Preview Onl
     expect(result.schemaOverflow).toBeLessThanOrEqual(1);
     expect(result.pathsOverflow).toBeLessThanOrEqual(1);
     for (const token of result.shortCodeLines) {
-      expect(token.lines, `${buttonName}: \`${token.text}\` should stay on one line`).toBe(1);
+      expect(token.lines, `${view}: \`${token.text}\` should stay on one line`).toBe(1);
     }
     expect(result.schemaHeaders).toEqual(["center", "center", "center"]);
     expect(result.pathHeaders).toEqual(["left", "center", "center", "right"]);
@@ -504,12 +500,11 @@ test("switches Markdown layout from an inactive split while a non-text tab is ac
 }) => {
   await openSample(page, "# Split Markdown\n\nBody paragraph.\n");
 
-  const previewBtn = page.getByRole("button", { name: "Preview Only", exact: true });
-  await previewBtn.click();
-  await expect(previewBtn).toHaveAttribute("aria-pressed", "true");
+  await chooseMarkdownView(page, "Preview Only");
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Preview Only");
 
   // Simulate an active non-text tab (such as an Agent tab in another split) where textEditorActive is false,
-  // and click Live Preview without focusing the button first (matching macOS WKWebView button clicks).
+  // and choose Live Preview without focusing the button first (matching macOS WKWebView button clicks).
   await page.evaluate(async () => {
     const contextModule = "/src/platform/context.ts";
     const apiModule = "/src/editor/api.ts";
@@ -519,10 +514,13 @@ test("switches Markdown layout from an inactive split while a non-text tab is ac
     setContext("textEditorActive", false);
   });
 
-  const liveBtn = page.getByRole("button", { name: "Live Preview", exact: true });
-  await liveBtn.evaluate((btn: HTMLButtonElement) => btn.click());
+  await markdownViewButton(page).evaluate((button: HTMLElement) => button.click());
+  await page
+    .getByRole("menu")
+    .getByRole("menuitemcheckbox", { name: "Live Preview", exact: true })
+    .evaluate((row: HTMLElement) => row.click());
 
-  await expect(liveBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Live Preview");
   await expect(page.locator("[data-markdown-rich-editor]")).toBeVisible();
 });
 
@@ -569,11 +567,7 @@ test("balances wide Markdown table columns in Preview Only and Live Preview", as
   const previewSelector = '[role="document"][aria-label="Markdown preview"]';
   const liveSelector = '[data-markdown-rich-editor] [role="textbox"][aria-label="Rich Markdown editor"]';
 
-  const previewBtn = page.getByRole("button", {
-    name: "Preview Only",
-    exact: true,
-  });
-  await previewBtn.click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(page.locator(".cm-content")).toBeHidden();
   await expect(page.locator(previewSelector).locator("table")).toHaveCount(3);
   await expect
@@ -587,7 +581,7 @@ test("balances wide Markdown table columns in Preview Only and Live Preview", as
   expect(preview.overflow).toBe(0);
   expect(preview.compRatios[2]! - preview.compRatios[1]!).toBeLessThan(0.12);
 
-  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Live Preview");
   await expect(page.locator(liveSelector).locator("table")).toHaveCount(3);
   const live = await measure(liveSelector);
   expect(live.compBalanced).toBe(true);
@@ -598,7 +592,7 @@ test("balances wide Markdown table columns in Preview Only and Live Preview", as
 test("opens a link with Mod+Click in Live Preview and keeps its URL", async ({ workbench: page }) => {
   const source = "Read [the `setup` guide](docs/setup.md) first.\n";
   await openSample(page, source);
-  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Live Preview");
   const rich = page.locator("[data-markdown-rich-editor]");
   const link = rich.locator("a", { hasText: "guide" });
   await expect(link).toBeVisible();
